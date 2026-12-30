@@ -3,50 +3,111 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Absensi WFA</title>
+<title>WFA Online Attendance</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon.png">
-<meta name="apple-mobile-web-app-title" content="Absensi WFA">
-<meta name="theme-color" content="#0f766e">
+<meta name="apple-mobile-web-app-title" content="WFA Attendance">
+<meta name="theme-color" content="#14532d">
 <style>
-  body{margin:0;font-family:system-ui,sans-serif;background:#f1f5f4;color:#111}
-  main{max-width:420px;margin:0 auto;padding:24px 16px}
-  h1{color:#0f766e;font-size:1.4rem}
-  input,button{box-sizing:border-box;width:100%;padding:14px;margin:6px 0;font-size:16px;border-radius:10px;border:1px solid #bbb}
-  button{background:#0f766e;color:#fff;border:0;font-weight:600}
-  button.kedua{background:#fff;color:#0f766e;border:1px solid #0f766e}
-  button:disabled{opacity:.5}
-  video{width:100%;border-radius:12px;transform:scaleX(-1);background:#000}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;color:#1f2937;background:#e8f0ea}
+  main{max-width:430px;margin:0 auto;min-height:100vh;min-height:100dvh;padding-bottom:96px;
+    background:linear-gradient(160deg,transparent 72%,#dcfce7 72%,#bbf7d0 85%,#dcfce7) #fff}
   [hidden]{display:none!important}
-  #pesan{min-height:1.4em;font-weight:600}
-  #telat{color:#b91c1c;font-weight:600}
-  #pengingat{background:#fef3c7;border:1px solid #d97706;border-radius:10px;padding:12px;font-weight:600}
+  header{background:linear-gradient(115deg,transparent 35%,#ffffff22 35%,#ffffff22 45%,transparent 45%,transparent 58%,#ffffff18 58%,#ffffff18 74%,transparent 74%),linear-gradient(160deg,#14532d,#16a34a 65%,#4ade80);
+    color:#fff;text-align:center;padding:calc(22px + env(safe-area-inset-top)) 20px 62px;border-radius:0 0 50% 0/0 0 70px 0}
+  h1{font-size:1.45rem;margin:6px 0 2px}
+  header p{margin:0;opacity:.95}
+  .logo{display:flex;align-items:center;justify-content:center;width:100px;height:100px;margin:-50px auto 16px;background:#fff;border-radius:50%;box-shadow:0 6px 18px #0002}
+  .logo img{width:74px;height:74px;object-fit:contain}
+  .isi{padding:0 24px}
+  input{width:100%;padding:15px 20px;margin:7px 0;font-size:16px;border:1px solid #d1d5db;border-radius:30px;background:#fff}
+  button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
+  button:disabled{opacity:.45}
+  .utama{display:block;width:100%;max-width:240px;margin:14px auto;padding:14px;border-radius:30px;background:#15803d;color:#fff;font-weight:600}
+  .garis{display:block;width:100%;max-width:240px;margin:8px auto;padding:12px;border:1px solid #15803d;border-radius:30px;color:#15803d}
+  .sandi{position:relative}.sandi button{position:absolute;right:14px;top:22px;color:#6b7280;font-size:.85rem}
+  .opsi{display:flex;justify-content:space-between;align-items:center;margin:8px 6px;font-size:.9rem}
+  .opsi input{width:auto;margin:0 6px 0 0;accent-color:#15803d}
+  .opsi button{color:#c2680c;padding:0}
+  .versi{text-align:center;color:#6b7280;font-size:.8rem;margin-top:40px}
+  #pesan{text-align:center;font-weight:600;margin:8px 20px;min-height:1.3em}
+  #telat{text-align:center;color:#b91c1c;font-weight:600}
+  #pengingat{background:#fef3c7;border:1px solid #d97706;border-radius:14px;padding:12px;font-weight:600}
+  .jam{display:flex;gap:12px}.jam div{flex:1;background:#f0fdf4;border-radius:16px;padding:12px;text-align:center}
+  .jam b{display:block;font-size:1.35rem;color:#15803d}
+  .menu{display:flex;justify-content:center;gap:40px;margin:22px 0}
+  .menu button{font-size:.9rem;padding:0}
+  .bulat{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;background:#dcfce7;color:#15803d}
+  svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  video{width:100%;border-radius:16px;transform:scaleX(-1);background:#000}
+  .bar{background:#15803d;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px;font-weight:600;margin-bottom:14px}
+  #grafik{display:flex;align-items:flex-end;justify-content:space-around;height:175px;margin:18px 0;border-bottom:1px solid #e5e7eb}
+  #grafik div{display:flex;flex-direction:column;align-items:center;font-size:.8rem}
+  #grafik i{width:32px;margin-top:4px}
+  .baris{background:#f0fdf4;border-radius:12px;padding:12px;margin:8px 0;font-size:.85rem}
+  nav{position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:auto;display:flex;justify-content:space-around;background:#15803d;color:#fff;
+    border-radius:18px 18px 0 0;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
+  nav button{display:flex;flex-direction:column;align-items:center;font-size:.8rem;opacity:.8}
+  nav .aktif{opacity:1;font-weight:700}
 </style>
 </head>
 <body>
 <main>
-  <h1>Absensi WFA</h1>
-  <p id="pesan" role="status"></p>
-
-  <form id="formLogin">
-    <input id="nik" placeholder="NIK" autocomplete="username" required>
-    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
-    <button>Masuk</button>
-  </form>
+  <section id="login">
+    <header><h1>WFA Online Attendance</h1><p>Oscar Plantation Group</p></header>
+    <div class="logo"><img src="logo.png" alt="Logo Oscar Plantation Group"></div>
+    <form id="formLogin" class="isi">
+      <input id="nik" placeholder="NIK" aria-label="NIK" autocomplete="username" required>
+      <div class="sandi">
+        <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+        <button type="button" id="mata">Lihat</button>
+      </div>
+      <div class="opsi">
+        <label><input type="checkbox" id="ingat" checked>Ingat saya</label>
+        <button type="button" id="lupa">Lupa Password?</button>
+      </div>
+      <button id="btnMasuk" class="utama">Log in</button>
+      <p id="pesan" role="status"></p>
+    </form>
+  </section>
 
   <section id="beranda" hidden>
-    <p id="info"></p>
-    <p id="telat" hidden></p>
-    <p id="pengingat" hidden>Anda belum absen keluar. Silakan absen keluar sekarang.</p>
-    <button id="btnAbsen">Absen Masuk</button>
-    <div id="kamera" hidden>
-      <video id="video" autoplay playsinline muted></video>
-      <button id="btnFoto">Ambil Foto & Kirim</button>
-      <button id="btnBatal" class="kedua">Batal</button>
+    <header><h1 id="nama"></h1><p id="salam"></p></header>
+    <div class="logo"><img src="logo.png" alt=""></div>
+    <div class="isi">
+      <p id="info" style="text-align:center"></p>
+      <div class="jam"><div>Masuk<b id="jamMasuk">--:--</b></div><div>Keluar<b id="jamKeluar">--:--</b></div></div>
+      <p id="telat" hidden></p>
+      <p id="pengingat" hidden>Anda belum absen keluar. Silakan absen keluar sekarang.</p>
+      <button id="btnAbsen" class="utama">Absen Masuk</button>
+      <div id="kamera" hidden>
+        <video id="video" autoplay playsinline muted></video>
+        <button id="btnFoto" class="utama">Ambil Foto &amp; Kirim</button>
+        <button id="btnBatal" class="garis">Batal</button>
+      </div>
+      <div class="menu">
+        <button id="btnRiwayat"><span class="bulat"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>Riwayat</button>
+      </div>
     </div>
-    <button id="btnKeluar" class="kedua">Keluar</button>
+  </section>
+
+  <section id="dashboard" hidden>
+    <div class="bar">Dashboard Kehadiran</div>
+    <div class="isi">
+      <input type="month" id="bulan" aria-label="Bulan">
+      <div class="jam"><div>Hadir<b id="jumlahHadir">0</b></div><div>Tidak hadir<b id="jumlahAbsen" style="color:#dc2626">0</b></div></div>
+      <div id="grafik"></div>
+      <div id="daftar"></div>
+    </div>
   </section>
 </main>
+
+<nav id="nav" hidden>
+  <button id="navDashboard"><svg viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><circle cx="17" cy="17" r="3"/></svg>Dashboard</button>
+  <button id="navHome"><svg viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/></svg>Home</button>
+  <button id="btnKeluar"><svg viewBox="0 0 24 24"><path d="M10 4h9v16h-9M4 12h11M11 8l4 4-4 4"/></svg>Signout</button>
+</nav>
 
 <script src="config.js"></script>
 <script>
@@ -77,8 +138,14 @@ function watermark(c, baris) {
 }
 
 const simpan = {
-  get() { try { return localStorage.getItem('token'); } catch (e) { return this.t || null; } },
-  set(v) { this.t = v; try { v ? localStorage.setItem('token', v) : localStorage.removeItem('token'); } catch (e) {} }
+  get() { try { return localStorage.getItem('token') || sessionStorage.getItem('token'); } catch (e) { return this.t || null; } },
+  set(v, ingat = true) {
+    this.t = v;
+    try {
+      localStorage.removeItem('token'); sessionStorage.removeItem('token');
+      if (v) (ingat ? localStorage : sessionStorage).setItem('token', v);
+    } catch (e) {}
+  }
 };
 
 const pesan = t => $('pesan').textContent = t;
@@ -101,9 +168,14 @@ async function panggil(data, coba = 3) {
 function tampil(h) {
   if (h.keluar) { keluar(); pesan(h.pesan); return; }
   if (!h.ok) { pesan(h.pesan); return; }
-  $('formLogin').hidden = true;
-  $('beranda').hidden = false;
-  $('info').textContent = h.nama + ' • ' + h.tanggal;
+  if (!$('login').hidden) buka('beranda');
+  $('nama').textContent = h.nama;
+  const jamKini = new Date().getHours();
+  $('salam').textContent = jamKini < 11 ? 'Selamat pagi' : jamKini < 15 ? 'Selamat siang' : jamKini < 18 ? 'Selamat sore' : 'Selamat malam';
+  $('info').textContent = new Date(h.tanggal + 'T00:00').toLocaleDateString('id-ID',
+    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $('jamMasuk').textContent = h.jam || '--:--';
+  $('jamKeluar').textContent = h.jamKeluar || '--:--';
   const pulang = !!h.jam;
   jenis = pulang ? 'keluar' : 'masuk';
   $('btnAbsen').textContent = pulang ? 'Absen Keluar' : 'Absen Masuk';
@@ -134,19 +206,18 @@ function matikanKamera() {
 function keluar() {
   matikanKamera();
   simpan.set(null);
-  $('beranda').hidden = true;
-  $('formLogin').hidden = false;
+  buka('login');
   pesan('');
 }
 
 $('formLogin').onsubmit = async e => {
   e.preventDefault();
-  const tombol = e.target.querySelector('button');
+  const tombol = $('btnMasuk');
   tombol.disabled = true;
   pesan('Memeriksa...');
   const h = await panggil({ aksi: 'login', nik: $('nik').value.trim(), password: $('password').value });
   tombol.disabled = false;
-  if (h.ok) { simpan.set(h.token); $('password').value = ''; }
+  if (h.ok) { simpan.set(h.token, $('ingat').checked); $('password').value = ''; }
   tampil(h);
 };
 
@@ -210,6 +281,63 @@ $('btnFoto').onclick = async () => {
 };
 
 $('btnKeluar').onclick = keluar;
+$('navHome').onclick = () => { buka('beranda'); segarkan(); };
+$('navDashboard').onclick = () => { matikanKamera(); buka('dashboard'); muatRiwayat(); };
+$('btnRiwayat').onclick = $('navDashboard').onclick;
+$('bulan').onchange = muatRiwayat;
+$('mata').onclick = () => {
+  const p = $('password');
+  p.type = p.type === 'password' ? 'text' : 'password';
+  $('mata').textContent = p.type === 'password' ? 'Lihat' : 'Tutup';
+};
+$('lupa').onclick = () => alert('Silakan hubungi HR untuk mengatur ulang password.');
+
+function buka(layar) {
+  ['login', 'beranda', 'dashboard'].forEach(id => $(id).hidden = id !== layar);
+  $('nav').hidden = layar === 'login';
+  if (layar === 'login') $('btnMasuk').after($('pesan'));
+  if (layar === 'beranda') $('info').after($('pesan'));
+  $('navHome').classList.toggle('aktif', layar === 'beranda');
+  $('navDashboard').classList.toggle('aktif', layar === 'dashboard');
+  window.scrollTo(0, 0);
+}
+
+async function muatRiwayat() {
+  if (!$('bulan').value) {
+    const d = new Date();
+    $('bulan').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+  const diminta = $('bulan').value;
+  $('grafik').replaceChildren();
+  $('daftar').textContent = 'Memuat...';
+  const h = await panggil({ aksi: 'riwayat', token: simpan.get(), bulan: diminta });
+  if (diminta !== $('bulan').value) return;
+  if (h.keluar) return tampil(h);
+  if (!h.ok) { $('daftar').textContent = h.pesan; return; }
+  const telat = h.data.filter(d => d.telat).length;
+  $('jumlahHadir').textContent = h.data.length;
+  $('jumlahAbsen').textContent = h.absen;
+  const nilai = [['Jadwal', h.jadwal, '#14532d'], ['Hadir', h.data.length, '#22c55e'],
+    ['Absen', h.absen, '#dc2626'], ['Telat', telat, '#f59e0b'],
+    ['Otomatis', h.data.filter(d => d.otomatis).length, '#64748b']];
+  const maks = Math.max(1, ...nilai.map(n => n[1]));
+  nilai.forEach(([label, n, warna]) => {
+    const kolom = document.createElement('div');
+    kolom.innerHTML = '<b></b><i></i><small></small>';
+    kolom.children[0].textContent = n;
+    kolom.children[1].style.cssText = 'height:' + (n / maks * 120) + 'px;background:' + warna;
+    kolom.children[2].textContent = label;
+    $('grafik').append(kolom);
+  });
+  $('daftar').replaceChildren(...h.data.map(d => {
+    const el = document.createElement('div');
+    el.className = 'baris';
+    el.textContent = d.tanggal.split('-').reverse().join('/') + '  •  ' + d.masuk + ' – ' + (d.keluar || 'belum keluar') +
+      (d.telat ? '  •  telat ' + d.telat + ' mnt' : '') + (d.otomatis ? '  •  otomatis' : '');
+    return el;
+  }));
+  if (!h.data.length) $('daftar').textContent = 'Belum ada data absen.';
+}
 
 if (simpan.get()) {
   pesan('Memuat...');

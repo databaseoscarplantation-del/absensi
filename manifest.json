@@ -1,9 +1,9 @@
 {
-  "name": "Absensi WFA",
-  "short_name": "Absensi",
+  "name": "WFA Online Attendance",
+  "short_name": "WFA Attendance",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#f1f5f4",
-  "theme_color": "#0f766e",
+  "background_color": "#ffffff",
+  "theme_color": "#14532d",
   "icons": [{ "src": "icon.png", "sizes": "512x512", "type": "image/png" }]
 }
