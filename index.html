@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Absensi WFA</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<meta name="apple-mobile-web-app-title" content="Absensi WFA">
+<meta name="theme-color" content="#0f766e">
+<style>
+  body{margin:0;font-family:system-ui,sans-serif;background:#f1f5f4;color:#111}
+  main{max-width:420px;margin:0 auto;padding:24px 16px}
+  h1{color:#0f766e;font-size:1.4rem}
+  input,button{box-sizing:border-box;width:100%;padding:14px;margin:6px 0;font-size:16px;border-radius:10px;border:1px solid #bbb}
+  button{background:#0f766e;color:#fff;border:0;font-weight:600}
+  button.kedua{background:#fff;color:#0f766e;border:1px solid #0f766e}
+  button:disabled{opacity:.5}
+  video{width:100%;border-radius:12px;transform:scaleX(-1);background:#000}
+  [hidden]{display:none!important}
+  #pesan{min-height:1.4em;font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>Absensi WFA</h1>
+  <p id="pesan" role="status"></p>
+
+  <form id="formLogin">
+    <input id="nik" placeholder="NIK" autocomplete="username" required>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button>Masuk</button>
+  </form>
+
+  <section id="beranda" hidden>
+    <p id="info"></p>
+    <button id="btnAbsen">Absen</button>
+    <div id="kamera" hidden>
+      <video id="video" autoplay playsinline muted></video>
+      <button id="btnFoto">Ambil Foto & Kirim</button>
+      <button id="btnBatal" class="kedua">Batal</button>
+    </div>
+    <button id="btnKeluar" class="kedua">Keluar</button>
+  </section>
+</main>
+
+<script>
+// GANTI dengan URL web app GAS Anda (berakhiran /exec)
+const API = 'https://script.google.com/macros/s/AKfycbyOLzkQlFj3Km3EEn7f3H7Yy2rc1spMNUKjfwRedng_qw7QOLjsJFpm3LZUhr7NYMYz/exec';
+
+const $ = id => document.getElementById(id);
+let stream = null, posisi = null;
+
+const simpan = {
+  get() { try { return localStorage.getItem('token'); } catch (e) { return this.t || null; } },
+  set(v) { this.t = v; try { v ? localStorage.setItem('token', v) : localStorage.removeItem('token'); } catch (e) {} }
+};
+
+const pesan = t => $('pesan').textContent = t;
+
+// Content-Type text/plain agar tidak terkena preflight CORS
+async function panggil(data, coba = 3) {
+  for (let i = 1; ; i++) {
+    try {
+      const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(data) });
+      const h = await r.json();
+      if (!h.ok && /bermasalah/.test(h.pesan) && i < coba) throw new Error('ulang');
+      return h;
+    } catch (e) {
+      if (i >= coba) return { ok: false, pesan: 'Gagal terhubung ke server. Periksa internet Anda.' };
+      await new Promise(s => setTimeout(s, i * 1500 + Math.random() * 1000));
+    }
+  }
+}
+
+function tampil(h) {
+  if (h.keluar) { keluar(); pesan(h.pesan); return; }
+  if (!h.ok) { pesan(h.pesan); return; }
+  $('formLogin').hidden = true;
+  $('beranda').hidden = false;
+  $('info').textContent = h.nama + ' • ' + h.tanggal;
+  $('btnAbsen').hidden = !h.wfa || !!h.jam;
+  pesan(h.jam ? 'Sudah absen pukul ' + h.jam + ' WIB' : h.wfa ? 'Hari ini jadwal WFA.' : 'Hari ini bukan jadwal WFA.');
+}
+
+function matikanKamera() {
+  if (stream) stream.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('kamera').hidden = true;
+}
+
+function keluar() {
+  matikanKamera();
+  simpan.set(null);
+  $('beranda').hidden = true;
+  $('formLogin').hidden = false;
+  pesan('');
+}
+
+$('formLogin').onsubmit = async e => {
+  e.preventDefault();
+  const tombol = e.target.querySelector('button');
+  tombol.disabled = true;
+  pesan('Memeriksa...');
+  const h = await panggil({ aksi: 'login', nik: $('nik').value.trim(), password: $('password').value });
+  tombol.disabled = false;
+  if (h.ok) { simpan.set(h.token); $('password').value = ''; }
+  tampil(h);
+};
+
+$('btnAbsen').onclick = async () => {
+  $('btnAbsen').disabled = true;
+  pesan('Membuka kamera dan mencari lokasi...');
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+    $('video').srcObject = stream;
+    $('kamera').hidden = false;
+    posisi = await new Promise((ok, gagal) => navigator.geolocation.getCurrentPosition(ok, gagal,
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }));
+    $('btnAbsen').hidden = true;
+    pesan('Siap. Posisikan wajah Anda.');
+  } catch (e) {
+    matikanKamera();
+    pesan('Izinkan akses kamera dan lokasi, lalu coba lagi.');
+  }
+  $('btnAbsen').disabled = false;
+};
+
+$('btnBatal').onclick = () => { matikanKamera(); posisi = null; $('btnAbsen').hidden = false; pesan(''); };
+
+$('btnFoto').onclick = async () => {
+  const v = $('video');
+  if (!v.videoWidth || !posisi) { pesan('Tunggu kamera dan lokasi siap.'); return; }
+  const skala = Math.min(1, 640 / Math.max(v.videoWidth, v.videoHeight));
+  const c = document.createElement('canvas');
+  c.width = v.videoWidth * skala;
+  c.height = v.videoHeight * skala;
+  c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+  $('btnFoto').disabled = true;
+  pesan('Mengirim absen...');
+  const p = posisi.coords;
+  const h = await panggil({ aksi: 'absen', token: simpan.get(), foto: c.toDataURL('image/jpeg', 0.7),
+    lat: p.latitude, lng: p.longitude, akurasi: p.accuracy });
+  $('btnFoto').disabled = false;
+  if (h.ok || h.keluar) matikanKamera();
+  tampil(h);
+};
+
+$('btnKeluar').onclick = keluar;
+
+if (simpan.get()) {
+  pesan('Memuat...');
+  panggil({ aksi: 'status', token: simpan.get() }).then(tampil);
+}
+</script>
+</body>
+</html>
