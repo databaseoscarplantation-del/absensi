@@ -20,6 +20,7 @@
   header p{margin:0;opacity:.95}
   .logo{display:flex;align-items:center;justify-content:center;width:100px;height:100px;margin:-50px auto 16px;background:#fff;border-radius:50%;box-shadow:0 6px 18px #0002}
   .logo img{width:74px;height:74px;object-fit:contain}
+  .logo img.profil{width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:top}
   .isi{padding:0 24px}
   input{width:100%;padding:15px 20px;margin:7px 0;font-size:16px;border:1px solid #d1d5db;border-radius:30px;background:#fff}
   button{font:inherit;cursor:pointer;border:0;background:none;color:inherit}
@@ -74,7 +75,7 @@
 
   <section id="beranda" hidden>
     <header><h1 id="nama"></h1><p id="salam"></p></header>
-    <div class="logo"><img src="logo.png" alt=""></div>
+    <div class="logo"><img id="foto" src="logo.png" alt="Foto profil"></div>
     <div class="isi">
       <p id="info" style="text-align:center"></p>
       <div class="jam"><div>Masuk<b id="jamMasuk">--:--</b></div><div>Keluar<b id="jamKeluar">--:--</b></div></div>
@@ -113,7 +114,22 @@
 <script>
 
 const $ = id => document.getElementById(id);
-let stream = null, posisi = null, jenis = 'masuk';
+let stream = null, posisi = null, jenis = 'masuk', fotoUntuk = null;
+
+function pasangFoto(data) {
+  $('foto').src = data || 'logo.png';
+  $('foto').className = data ? 'profil' : '';
+}
+
+async function muatFoto() {
+  const token = simpan.get();
+  if (fotoUntuk === token) return;
+  fotoUntuk = token;
+  const h = await panggil({ aksi: 'profil', token: token });
+  if (fotoUntuk !== token) return; // sudah ganti pengguna
+  if (h.ok) pasangFoto(h.foto);
+  else fotoUntuk = null; // coba lagi nanti
+}
 
 function watermark(c, baris) {
   const g = c.getContext('2d');
@@ -169,6 +185,7 @@ function tampil(h) {
   if (h.keluar) { keluar(); pesan(h.pesan); return; }
   if (!h.ok) { pesan(h.pesan); return; }
   if (!$('login').hidden) buka('beranda');
+  muatFoto();
   $('nama').textContent = h.nama;
   const jamKini = new Date().getHours();
   $('salam').textContent = jamKini < 11 ? 'Selamat pagi' : jamKini < 15 ? 'Selamat siang' : jamKini < 18 ? 'Selamat sore' : 'Selamat malam';
@@ -206,6 +223,8 @@ function matikanKamera() {
 function keluar() {
   matikanKamera();
   simpan.set(null);
+  fotoUntuk = null;
+  pasangFoto('');
   buka('login');
   pesan('');
 }
