@@ -19,6 +19,8 @@
   video{width:100%;border-radius:12px;transform:scaleX(-1);background:#000}
   [hidden]{display:none!important}
   #pesan{min-height:1.4em;font-weight:600}
+  #telat{color:#b91c1c;font-weight:600}
+  #pengingat{background:#fef3c7;border:1px solid #d97706;border-radius:10px;padding:12px;font-weight:600}
 </style>
 </head>
 <body>
@@ -34,7 +36,9 @@
 
   <section id="beranda" hidden>
     <p id="info"></p>
-    <button id="btnAbsen">Absen</button>
+    <p id="telat" hidden></p>
+    <p id="pengingat" hidden>Anda belum absen keluar. Silakan absen keluar sekarang.</p>
+    <button id="btnAbsen">Absen Masuk</button>
     <div id="kamera" hidden>
       <video id="video" autoplay playsinline muted></video>
       <button id="btnFoto">Ambil Foto & Kirim</button>
@@ -44,12 +48,11 @@
   </section>
 </main>
 
+<script src="config.js"></script>
 <script>
-// GANTI dengan URL web app GAS Anda (berakhiran /exec)
-const API = 'https://script.google.com/macros/s/AKfycbyOLzkQlFj3Km3EEn7f3H7Yy2rc1spMNUKjfwRedng_qw7QOLjsJFpm3LZUhr7NYMYz/exec';
 
 const $ = id => document.getElementById(id);
-let stream = null, posisi = null;
+let stream = null, posisi = null, jenis = 'masuk';
 
 function watermark(c, baris) {
   const g = c.getContext('2d');
@@ -101,9 +104,26 @@ function tampil(h) {
   $('formLogin').hidden = true;
   $('beranda').hidden = false;
   $('info').textContent = h.nama + ' • ' + h.tanggal;
-  $('btnAbsen').hidden = !h.wfa || !!h.jam;
-  pesan(h.jam ? 'Sudah absen pukul ' + h.jam + ' WIB' : h.wfa ? 'Hari ini jadwal WFA.' : 'Hari ini bukan jadwal WFA.');
+  const pulang = !!h.jam;
+  jenis = pulang ? 'keluar' : 'masuk';
+  $('btnAbsen').textContent = pulang ? 'Absen Keluar' : 'Absen Masuk';
+  $('btnAbsen').hidden = !!h.jamKeluar || (!pulang && !h.wfa) || !$('kamera').hidden;
+  $('telat').hidden = !h.telat;
+  $('telat').textContent = 'Anda terlambat ' + h.telat + ' menit.';
+  $('pengingat').hidden = !h.ingatkan;
+  pesan(h.jamKeluar ? 'Masuk ' + h.jam + ', keluar ' + h.jamKeluar + ' WIB'
+    : h.jam ? 'Sudah absen masuk pukul ' + h.jam + ' WIB'
+    : h.wfa ? 'Hari ini jadwal WFA.' : 'Hari ini bukan jadwal WFA.');
 }
+
+// Perbarui status saat aplikasi dibuka lagi dan tiap 5 menit (untuk pengingat pukul 19.00)
+async function segarkan() {
+  if (document.hidden || !simpan.get() || !$('kamera').hidden || $('btnAbsen').disabled) return;
+  const h = await panggil({ aksi: 'status', token: simpan.get() }, 1);
+  if (h.ok || h.keluar) tampil(h);
+}
+document.addEventListener('visibilitychange', segarkan);
+setInterval(segarkan, 5 * 60000);
 
 function matikanKamera() {
   if (stream) stream.getTracks().forEach(t => t.stop());
@@ -132,6 +152,17 @@ $('formLogin').onsubmit = async e => {
 
 $('btnAbsen').onclick = async () => {
   $('btnAbsen').disabled = true;
+  if (jenis === 'keluar') {
+    const s = await panggil({ aksi: 'status', token: simpan.get() });
+    if (!s.ok || !s.bolehKeluar) {
+      $('btnAbsen').disabled = false;
+      if (!s.ok) return tampil(s);
+      const t = 'Gagal: absen keluar baru bisa mulai pukul 17.00 WIB.';
+      pesan(t);
+      alert(t);
+      return;
+    }
+  }
   pesan('Membuka kamera dan mencari lokasi...');
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
@@ -168,10 +199,10 @@ $('btnFoto').onclick = async () => {
     tampil(t);
     return;
   }
-  watermark(c, [t.nama + ' (' + t.nik + ')', t.waktu,
+  watermark(c, [jenis === 'keluar' ? 'ABSEN KELUAR' : 'ABSEN MASUK', t.nama + ' (' + t.nik + ')', t.waktu,
     'Lat ' + p.latitude.toFixed(6) + ', Long ' + p.longitude.toFixed(6) + ' (±' + Math.round(p.accuracy) + ' m)',
     t.alamat]);
-  const h = await panggil({ aksi: 'absen', token: simpan.get(), foto: c.toDataURL('image/jpeg', 0.7),
+  const h = await panggil({ aksi: 'absen', jenis: jenis, token: simpan.get(), foto: c.toDataURL('image/jpeg', 0.7),
     lat: p.latitude, lng: p.longitude, akurasi: p.accuracy });
   $('btnFoto').disabled = false;
   if (h.ok || h.keluar) matikanKamera();
