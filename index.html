@@ -51,6 +51,28 @@ const API = 'https://script.google.com/macros/s/AKfycbyOLzkQlFj3Km3EEn7f3H7Yy2rc
 const $ = id => document.getElementById(id);
 let stream = null, posisi = null;
 
+function watermark(c, baris) {
+  const g = c.getContext('2d');
+  const huruf = Math.max(12, Math.round(c.width / 32)), tepi = Math.round(huruf * 0.7);
+  g.font = huruf + 'px system-ui, sans-serif';
+  const hasil = [];
+  baris.filter(Boolean).forEach(t => {
+    let s = '';
+    t.split(' ').forEach(k => {
+      const coba = s ? s + ' ' + k : k;
+      if (s && g.measureText(coba).width > c.width - 2 * tepi) { hasil.push(s); s = k; }
+      else s = coba;
+    });
+    hasil.push(s);
+  });
+  const tinggi = huruf * 1.3, atas = c.height - hasil.length * tinggi - 2 * tepi;
+  g.fillStyle = 'rgba(0,0,0,.55)';
+  g.fillRect(0, atas, c.width, c.height - atas);
+  g.fillStyle = '#fff';
+  g.textBaseline = 'top';
+  hasil.forEach((t, i) => g.fillText(t, tepi, atas + tepi + i * tinggi, c.width - 2 * tepi));
+}
+
 const simpan = {
   get() { try { return localStorage.getItem('token'); } catch (e) { return this.t || null; } },
   set(v) { this.t = v; try { v ? localStorage.setItem('token', v) : localStorage.removeItem('token'); } catch (e) {} }
@@ -139,6 +161,16 @@ $('btnFoto').onclick = async () => {
   $('btnFoto').disabled = true;
   pesan('Mengirim absen...');
   const p = posisi.coords;
+  const t = await panggil({ aksi: 'tanda', token: simpan.get(), lat: p.latitude, lng: p.longitude });
+  if (!t.ok) {
+    $('btnFoto').disabled = false;
+    if (t.keluar) matikanKamera();
+    tampil(t);
+    return;
+  }
+  watermark(c, [t.nama + ' (' + t.nik + ')', t.waktu,
+    'Lat ' + p.latitude.toFixed(6) + ', Long ' + p.longitude.toFixed(6) + ' (±' + Math.round(p.accuracy) + ' m)',
+    t.alamat]);
   const h = await panggil({ aksi: 'absen', token: simpan.get(), foto: c.toDataURL('image/jpeg', 0.7),
     lat: p.latitude, lng: p.longitude, akurasi: p.accuracy });
   $('btnFoto').disabled = false;
