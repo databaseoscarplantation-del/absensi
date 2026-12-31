@@ -43,9 +43,12 @@
   svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
   video{width:100%;border-radius:16px;transform:scaleX(-1);background:#000}
   .bar{background:#15803d;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px;font-weight:600;margin-bottom:14px}
-  #grafik{display:flex;align-items:flex-end;justify-content:space-around;height:175px;margin:18px 0;border-bottom:1px solid #e5e7eb}
-  #grafik div{display:flex;flex-direction:column;align-items:center;font-size:.8rem}
-  #grafik i{width:32px;margin-top:4px}
+  #grafik{margin:14px -16px}
+  #grafik svg{width:100%;height:auto;stroke:none;fill:initial}
+  #popup{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;padding:28px;background:#0f2e1c99}
+  #popup>div{width:100%;max-width:320px;background:#fff;border-radius:22px;padding:24px 20px 10px;text-align:center}
+  #popupIkon{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto;border-radius:50%;font-size:2rem;font-weight:700;color:#fff}
+  #popupJudul{margin:12px 0 4px;font-size:1.2rem}
   .baris{background:#f0fdf4;border-radius:12px;padding:12px;margin:8px 0;font-size:.85rem}
   nav{position:fixed;bottom:0;left:0;right:0;max-width:430px;margin:auto;display:flex;justify-content:space-around;background:#15803d;color:#fff;
     border-radius:18px 18px 0 0;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
@@ -110,6 +113,15 @@
   <button id="btnKeluar"><svg viewBox="0 0 24 24"><path d="M10 4h9v16h-9M4 12h11M11 8l4 4-4 4"/></svg>Signout</button>
 </nav>
 
+<div id="popup" role="alertdialog" aria-modal="true" aria-labelledby="popupJudul" aria-describedby="popupIsi" hidden>
+  <div>
+    <span id="popupIkon" aria-hidden="true"></span>
+    <h2 id="popupJudul"></h2>
+    <p id="popupIsi"></p>
+    <button id="popupTutup" class="utama">OK</button>
+  </div>
+</div>
+
 <script src="config.js"></script>
 <script>
 
@@ -166,6 +178,17 @@ const simpan = {
 
 const pesan = t => $('pesan').textContent = t;
 
+function popup(jenisPopup, judul, isi) {
+  const [ikon, warna] = { sukses: ['✓', '#15803d'], gagal: ['✕', '#dc2626'], info: ['!', '#d97706'] }[jenisPopup];
+  $('popupIkon').textContent = ikon;
+  $('popupIkon').style.background = warna;
+  $('popupJudul').textContent = judul;
+  $('popupIsi').textContent = isi;
+  $('popup').hidden = false;
+  $('popupTutup').focus();
+}
+let sudahDiingatkan = false;
+
 // Content-Type text/plain agar tidak terkena preflight CORS
 async function panggil(data, coba = 3) {
   for (let i = 1; ; i++) {
@@ -200,6 +223,10 @@ function tampil(h) {
   $('telat').hidden = !h.telat;
   $('telat').textContent = 'Anda terlambat ' + h.telat + ' menit.';
   $('pengingat').hidden = !h.ingatkan;
+  if (h.ingatkan && !sudahDiingatkan) {
+    sudahDiingatkan = true;
+    popup('info', 'Pengingat', 'Anda belum absen keluar. Silakan absen keluar sekarang.');
+  }
   pesan(h.jamKeluar ? 'Masuk ' + h.jam + ', keluar ' + h.jamKeluar + ' WIB'
     : h.jam ? 'Sudah absen masuk pukul ' + h.jam + ' WIB'
     : h.wfa ? 'Hari ini jadwal WFA.' : 'Hari ini bukan jadwal WFA.');
@@ -224,6 +251,8 @@ function keluar() {
   matikanKamera();
   simpan.set(null);
   fotoUntuk = null;
+  sudahDiingatkan = false;
+  $('popup').hidden = true;
   pasangFoto('');
   buka('login');
   pesan('');
@@ -249,7 +278,7 @@ $('btnAbsen').onclick = async () => {
       if (!s.ok) return tampil(s);
       const t = 'Gagal: absen keluar baru bisa mulai pukul 17.00 WIB.';
       pesan(t);
-      alert(t);
+      popup('gagal', 'Belum Bisa Absen Keluar', 'Absen keluar baru bisa mulai pukul 17.00 WIB.');
       return;
     }
   }
@@ -296,7 +325,11 @@ $('btnFoto').onclick = async () => {
     lat: p.latitude, lng: p.longitude, akurasi: p.accuracy });
   $('btnFoto').disabled = false;
   if (h.ok || h.keluar) matikanKamera();
+  const dikirim = jenis; // tampil() mengubah nilai jenis
   tampil(h);
+  if (h.ok) popup('sukses', dikirim === 'keluar' ? 'Absen Keluar Berhasil' : 'Absen Masuk Berhasil',
+    'Tercatat pukul ' + (h.jamKeluar || h.jam) + ' WIB.' + (!h.jamKeluar && h.telat ? ' Anda terlambat ' + h.telat + ' menit.' : ''));
+  else if (!h.keluar) popup('gagal', 'Absen Gagal', h.pesan);
 };
 
 $('btnKeluar').onclick = keluar;
@@ -309,7 +342,8 @@ $('mata').onclick = () => {
   p.type = p.type === 'password' ? 'text' : 'password';
   $('mata').textContent = p.type === 'password' ? 'Lihat' : 'Tutup';
 };
-$('lupa').onclick = () => alert('Silakan hubungi HR untuk mengatur ulang password.');
+$('lupa').onclick = () => popup('info', 'Lupa Password', 'Silakan hubungi HR untuk mengatur ulang password.');
+$('popupTutup').onclick = () => $('popup').hidden = true;
 
 function buka(layar) {
   ['login', 'beranda', 'dashboard'].forEach(id => $(id).hidden = id !== layar);
@@ -319,6 +353,37 @@ function buka(layar) {
   $('navHome').classList.toggle('aktif', layar === 'beranda');
   $('navDashboard').classList.toggle('aktif', layar === 'dashboard');
   window.scrollTo(0, 0);
+}
+
+/* Diagram donat bertingkat: makin besar persentase, makin panjang jari-jari irisannya. */
+function gambarDiagram(nilai) {
+  const total = nilai.reduce((a, n) => a + n[1], 0);
+  if (!total) { $('grafik').textContent = ''; return; }
+  const cx = 180, cy = 160, titik = (r, sudut) => {
+    const a = sudut * Math.PI / 180;
+    return (cx + r * Math.sin(a)).toFixed(1) + ' ' + (cy - r * Math.cos(a)).toFixed(1);
+  };
+  // urutan seperti contoh: kanan atas, kanan bawah, kiri bawah, kiri atas
+  const posisiLabel = [[356, 24, 'end'], [356, 290, 'end'], [4, 290, 'start'], [4, 24, 'start']];
+  let irisan = '', garis = '';
+  nilai.forEach(([nama, n, warna], i) => {
+    const persen = Math.round(n / total * 100), r = 72 + 40 * n / total;
+    const awal = i * 90, tengah = awal + 45;
+    irisan += `<path d="M${cx} ${cy}L${titik(r, awal)}A${r} ${r} 0 0 1 ${titik(r, awal + 90)}Z" fill="${warna}"/>`
+      + `<text x="${titik(61, tengah).split(' ')[0]}" y="${+titik(61, tengah).split(' ')[1] + 5}" text-anchor="middle" fill="#fff" font-size="14" font-weight="700">${persen}%</text>`;
+    const [x, y, rata] = posisiLabel[i];
+    const [px, py] = titik(r - 7, tengah).split(' ');
+    const siku = rata === 'end' ? x - 78 : x + 78, bawah = y > cy, yGaris = bawah ? y - 18 : y + 24;
+    garis += `<path d="M${x} ${yGaris}H${siku}L${px} ${py}" fill="none" stroke="${warna}" stroke-width="1.5"/>`
+      + `<circle cx="${px}" cy="${py}" r="3.5" fill="#14532d"/>`
+      + `<text x="${x}" y="${y}" text-anchor="${rata}" font-size="12" font-weight="700" fill="${warna}">${nama}</text>`
+      + `<text x="${x}" y="${y + 15}" text-anchor="${rata}" font-size="12" fill="#4b5563">${n} hari</text>`;
+  });
+  $('grafik').innerHTML = `<svg viewBox="0 0 360 320" role="img" aria-label="${nilai.map(n => n[0] + ' ' + n[1] + ' hari').join(', ')}">`
+    + irisan + garis
+    + `<circle cx="${cx}" cy="${cy}" r="44" fill="#14532d"/><circle cx="${cx}" cy="${cy}" r="31" fill="#f0fdf4"/>`
+    + `<text x="${cx}" y="${cy + 2}" text-anchor="middle" font-size="17" font-weight="700" fill="#14532d">${total}</text>`
+    + `<text x="${cx}" y="${cy + 15}" text-anchor="middle" font-size="9" fill="#14532d">hari WFA</text></svg>`;
 }
 
 async function muatRiwayat() {
@@ -336,18 +401,12 @@ async function muatRiwayat() {
   const telat = h.data.filter(d => d.telat).length;
   $('jumlahHadir').textContent = h.data.length;
   $('jumlahAbsen').textContent = h.absen;
-  const nilai = [['Jadwal', h.jadwal, '#14532d'], ['Hadir', h.data.length, '#22c55e'],
-    ['Absen', h.absen, '#dc2626'], ['Telat', telat, '#f59e0b'],
-    ['Otomatis', h.data.filter(d => d.otomatis).length, '#64748b']];
-  const maks = Math.max(1, ...nilai.map(n => n[1]));
-  nilai.forEach(([label, n, warna]) => {
-    const kolom = document.createElement('div');
-    kolom.innerHTML = '<b></b><i></i><small></small>';
-    kolom.children[0].textContent = n;
-    kolom.children[1].style.cssText = 'height:' + (n / maks * 120) + 'px;background:' + warna;
-    kolom.children[2].textContent = label;
-    $('grafik').append(kolom);
-  });
+  gambarDiagram([
+    ['Tepat waktu', h.data.length - telat, '#15803d'],
+    ['Telat', telat, '#65a30d'],
+    ['Tidak hadir', h.absen, '#d97706'],
+    ['Belum berjalan', Math.max(0, h.jadwal - h.data.length - h.absen), '#5f9e7c']
+  ]);
   $('daftar').replaceChildren(...h.data.map(d => {
     const el = document.createElement('div');
     el.className = 'baris';
