@@ -1,0 +1,476 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Panel Admin - WFA Online Attendance</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#f3f7f4;color:#1f2937}
+  [hidden]{display:none!important}
+  header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px;color:#fff;background:linear-gradient(120deg,#14532d,#16a34a)}
+  header img{width:38px;height:38px;background:#fff;border-radius:50%;padding:3px}
+  header b{flex:1}
+  header a{color:#fff}
+  nav{display:flex;gap:6px;overflow-x:auto;padding:10px 20px;background:#fff;border-bottom:1px solid #e5e7eb}
+  main{max-width:1100px;margin:0 auto;padding:20px}
+  button,input,select{font:inherit;padding:9px 14px;border:1px solid #cbd5e1;border-radius:10px;background:#fff}
+  button{cursor:pointer;white-space:nowrap}
+  button:disabled{opacity:.45;cursor:default}
+  .utama,nav .aktif{background:#15803d;border-color:#15803d;color:#fff}
+  .baris{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:14px}
+  label{display:flex;flex-direction:column;gap:4px;font-size:.85rem}
+  .kartu{background:#fff;border-radius:14px;padding:16px;margin-bottom:16px;box-shadow:0 1px 4px #0001}
+  .gulir{overflow-x:auto;background:#fff;border-radius:14px}
+  table{border-collapse:collapse;width:100%;font-size:.88rem}
+  th,td{padding:9px 12px;text-align:left;border-bottom:1px solid #eef2f0;white-space:nowrap}
+  th{background:#dcfce7}
+  td button{padding:4px 10px;margin-right:4px}
+  .angka{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+  .angka div{flex:1;min-width:120px;background:#fff;border-radius:14px;padding:12px;text-align:center}
+  .angka b{display:block;font-size:1.6rem;color:#15803d}
+  #kalender{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+  .bulan{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
+  .bulan strong{grid-column:1/-1}
+  .bulan small{color:#6b7280}
+  .bulan button{padding:6px 0;border:0;border-radius:8px}
+  .bulan button.wfa{background:#15803d;color:#fff;font-weight:700}
+  #login{max-width:340px;margin:60px auto;text-align:center}
+  #login input,#login button{width:100%;margin:6px 0}
+  dialog{border:0;border-radius:16px;padding:20px;width:min(420px,92vw)}
+  dialog::backdrop{background:#0f2e1c99}
+  dialog label{margin-bottom:10px}
+  dialog img{max-width:100%;border-radius:12px}
+  #status{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#14532d;color:#fff;padding:10px 18px;border-radius:30px;max-width:92vw}
+</style>
+</head>
+<body>
+<form id="login" class="kartu" hidden>
+  <h2>Panel Admin</h2>
+  <p>Khusus HRD dan Admin IT</p>
+  <input id="nik" placeholder="NIK" aria-label="NIK" autocomplete="username" required>
+  <input id="password" type="password" placeholder="Password" aria-label="Password" autocomplete="current-password" required>
+  <button class="utama">Masuk</button>
+  <p><a href="./">Kembali ke aplikasi absen</a></p>
+</form>
+
+<div id="panel" hidden>
+  <header><img src="logo.png" alt=""><b id="siapa"></b><a href="./">Aplikasi absen</a><button id="btnKeluar">Keluar</button></header>
+  <nav id="menu">
+    <button data-tab="hariIni">Hari Ini</button>
+    <button data-tab="jadwal">Jadwal WFA</button>
+    <button data-tab="rekap">Rekap</button>
+    <button data-tab="izin">Izin / Sakit / Cuti</button>
+    <button data-tab="karyawan">Karyawan</button>
+    <button data-tab="log">Log</button>
+  </nav>
+  <main>
+    <section id="hariIni">
+      <div class="baris"><h2 id="judulHariIni" style="flex:1;margin:0"></h2><button id="segarkan">Segarkan</button></div>
+      <div class="angka" id="angka"></div>
+      <div class="gulir"><table id="tHariIni"></table></div>
+    </section>
+
+    <section id="jadwal">
+      <div class="baris"><label>Tahun<input id="tahun" type="number" min="2025" max="2100"></label>
+        <span>Klik tanggal untuk menambah atau menghapus jadwal WFA.</span></div>
+      <div id="kalender"></div>
+    </section>
+
+    <section id="rekap">
+      <div class="baris">
+        <label>Dari<input type="date" id="dari"></label>
+        <label>Sampai<input type="date" id="sampai"></label>
+        <label>Cari nama / NIK<input id="cari"></label>
+        <button class="utama" id="tampilkan">Tampilkan</button>
+      </div>
+      <div class="baris">
+        <label>Isi<select id="isiRekap"><option value="ringkasan">Ringkasan per karyawan</option><option value="detail">Detail harian</option></select></label>
+        <button data-unduh="xlsx">Unduh Excel</button><button data-unduh="csv">Unduh CSV</button><button data-unduh="pdf">Unduh PDF</button>
+      </div>
+      <div class="gulir"><table id="tRekap"></table></div>
+    </section>
+
+    <section id="izin">
+      <form id="formIzin" class="kartu baris">
+        <label>Karyawan<select id="izinNik" required></select></label>
+        <label>Jenis<select id="izinJenis"><option>Izin</option><option>Sakit</option><option>Cuti</option></select></label>
+        <label>Dari<input type="date" id="izinDari" required></label>
+        <label>Sampai<input type="date" id="izinSampai"></label>
+        <label style="flex:1">Keterangan<input id="izinKet" maxlength="200"></label>
+        <button class="utama">Simpan</button>
+      </form>
+      <div class="baris"><label>Bulan<input type="month" id="izinBulan"></label></div>
+      <div class="gulir"><table id="tIzin"></table></div>
+    </section>
+
+    <section id="karyawan">
+      <div class="baris"><label style="flex:1">Cari nama / NIK<input id="cariKaryawan"></label><button class="utama" id="tambah">+ Tambah karyawan</button></div>
+      <div class="gulir"><table id="tKaryawan"></table></div>
+    </section>
+
+    <section id="log">
+      <p>200 aktivitas admin terakhir.</p>
+      <div class="gulir"><table id="tLog"></table></div>
+    </section>
+  </main>
+</div>
+
+<dialog id="dKaryawan">
+  <form id="formKaryawan">
+    <h3 id="judulForm"></h3>
+    <label>NIK<input id="fNik" required pattern="[A-Za-z0-9._\-]{1,30}"></label>
+    <label>Nama<input id="fNama" required maxlength="100"></label>
+    <label>Email<input id="fEmail" type="email"></label>
+    <label>Role<select id="fRole"><option value="KARYAWAN">Karyawan</option><option value="HRD">HRD</option><option value="ADMIN">Admin IT</option></select></label>
+    <label>Status<select id="fAktif"><option value="1">Aktif</option><option value="">Nonaktif</option></select></label>
+    <label><span id="labelPassword"></span><input id="fPassword" type="password" minlength="8" autocomplete="new-password"></label>
+    <label>Foto profil<input id="fFoto" type="file" accept="image/*"></label>
+    <img id="pratinjau" alt="Foto profil" style="width:110px;height:110px;object-fit:cover;border-radius:50%" hidden>
+    <div class="baris"><button class="utama">Simpan</button><button type="button" id="tutupForm">Batal</button></div>
+    <p id="pesanForm" role="alert" style="color:#b91c1c"></p>
+  </form>
+</dialog>
+
+<dialog id="dFoto"><img id="fotoAbsen" alt="Foto absen"><div class="baris"><button id="tutupFoto">Tutup</button></div></dialog>
+
+<dialog id="dTanya"><p id="tanya"></p><div class="baris"><button class="utama" id="ya">Ya</button><button id="tidak">Batal</button></div></dialog>
+
+<p id="status" role="status" hidden></p>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+let saya = null, rekap = null, karyawan = [], fotoBaru = null, edit = null, timer;
+
+function token() {
+  try { return localStorage.getItem('token') || sessionStorage.getItem('token'); } catch (e) { return window.t; }
+}
+function simpanToken(t) {
+  window.t = t;
+  try {
+    const gudang = sessionStorage.getItem('token') ? sessionStorage : localStorage;
+    localStorage.removeItem('token'); sessionStorage.removeItem('token');
+    if (t) gudang.setItem('token', t);
+  } catch (e) {}
+}
+
+function beri(teks) {
+  $('status').textContent = teks;
+  $('status').hidden = !teks;
+  clearTimeout(timer);
+  if (teks) timer = setTimeout(() => $('status').hidden = true, 6000);
+}
+
+async function api(aksi, data = {}) {
+  beri('Memproses...');
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({ aksi: aksi, token: token() }, data)) });
+    const h = await r.json();
+    beri(h.ok ? '' : h.pesan);
+    if (h.keluar) keluar();
+    return h;
+  } catch (e) {
+    const pesan = 'Gagal terhubung ke server.';
+    beri(pesan);
+    return { ok: false, pesan: pesan };
+  }
+}
+
+function tanya(teks) {
+  return new Promise(jawab => {
+    $('tanya').textContent = teks;
+    const d = $('dTanya');
+    d.returnValue = '';
+    d.onclose = () => jawab(d.returnValue === 'ya');
+    $('ya').onclick = () => d.close('ya');
+    $('tidak').onclick = () => d.close();
+    d.showModal();
+  });
+}
+
+// Selalu memakai textContent agar isi data tidak dijalankan sebagai HTML
+function el(tag, isi, atribut) {
+  const e = document.createElement(tag);
+  if (isi !== undefined) e.textContent = isi;
+  return Object.assign(e, atribut);
+}
+function tabel(id, judul, baris) {
+  const t = $(id);
+  const kepala = el('tr');
+  judul.forEach(j => kepala.append(el('th', j)));
+  t.replaceChildren(kepala, ...baris.map(b => {
+    const tr = el('tr');
+    b.forEach(sel => {
+      const td = el('td');
+      td.append(...[].concat(sel).map(x => x instanceof Node ? x : document.createTextNode(x)));
+      tr.append(td);
+    });
+    return tr;
+  }));
+  if (!baris.length) {
+    const tr = el('tr');
+    tr.append(el('td', 'Belum ada data.', { colSpan: judul.length }));
+    t.append(tr);
+  }
+}
+const tombol = (teks, aksi) => el('button', teks, { type: 'button', onclick: aksi });
+const tgl = t => t.split('-').reverse().join('/');
+
+/* ---------- Hari ini ---------- */
+async function muatHariIni() {
+  const h = await api('adm_hariIni');
+  if (!h.ok) return;
+  $('judulHariIni').textContent = 'Pantauan ' + tgl(h.tanggal) + (h.wfa ? '' : ' (bukan jadwal WFA)');
+  const hitung = s => h.data.filter(d => s.includes(d.status)).length;
+  $('angka').replaceChildren(...[['Sudah absen', hitung(['Hadir', 'Telat'])], ['Telat', hitung(['Telat'])],
+    ['Izin/Sakit/Cuti', hitung(['Izin', 'Sakit', 'Cuti'])], [h.wfa ? 'Belum absen' : 'Karyawan aktif', h.wfa ? hitung(['Belum absen']) : h.data.length]]
+    .map(([label, n]) => { const d = el('div', label); d.append(el('b', n)); return d; }));
+  const bukti = (d, jenis, maps) => {
+    const isi = [];
+    if (jenis === 'masuk' ? d.fotoMasuk : d.fotoKeluar) isi.push(tombol('Foto', async () => {
+      const f = await api('adm_fotoAbsen', { nik: d.nik, tanggal: h.tanggal, jenis: jenis });
+      if (f.ok) { $('fotoAbsen').src = f.foto; $('dFoto').showModal(); }
+    }));
+    if (/^https:\/\/www\.google\.com\/maps/.test(maps)) isi.push(el('a', 'Peta', { href: maps, target: '_blank', rel: 'noopener' }));
+    return isi;
+  };
+  tabel('tHariIni', ['NIK', 'Nama', 'Status', 'Masuk', 'Bukti masuk', 'Keluar', 'Bukti keluar'], h.data.map(d =>
+    [d.nik, d.nama, h.wfa || d.masuk ? d.status + (d.telat ? ' ' + d.telat + ' mnt' : '') : '-', d.masuk || '-',
+      bukti(d, 'masuk', d.maps), d.keluar || '-', bukti(d, 'keluar', d.mapsKeluar)]));
+}
+
+/* ---------- Jadwal ---------- */
+async function muatJadwal() {
+  const tahun = $('tahun').value;
+  const h = await api('adm_jadwal', { tahun: tahun });
+  if (!h.ok || tahun !== $('tahun').value) return;
+  $('kalender').replaceChildren(...Array.from({ length: 12 }, (_, m) => {
+    const kotak = el('div', undefined, { className: 'kartu bulan' });
+    kotak.append(el('strong', new Date(tahun, m, 1).toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })));
+    ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].forEach(n => kotak.append(el('small', n)));
+    for (let i = (new Date(tahun, m, 1).getDay() + 6) % 7; i > 0; i--) kotak.append(el('span'));
+    for (let d = 1; d <= new Date(tahun, m + 1, 0).getDate(); d++) {
+      const t = tahun + '-' + String(m + 1).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+      const aktif = h.data[t] !== undefined;
+      kotak.append(el('button', d, { type: 'button', className: aktif ? 'wfa' : '', disabled: t < h.hari, title: h.data[t] || '',
+        onclick: async () => {
+          if (!await tanya((aktif ? 'Hapus' : 'Tambahkan') + ' jadwal WFA tanggal ' + tgl(t) + '?')) return;
+          if ((await api('adm_jadwalSet', { tanggal: t, aktif: !aktif })).ok) muatJadwal();
+        } }));
+    }
+    return kotak;
+  }));
+}
+
+/* ---------- Rekap ---------- */
+async function muatRekap() {
+  rekap = null;
+  tabel('tRekap', [''], []);
+  const periode = { dari: $('dari').value, sampai: $('sampai').value };
+  const h = await api('adm_rekap', periode);
+  if (!h.ok) return;
+  rekap = Object.assign(h, periode);
+  gambarRekap();
+}
+function dataRekap() {
+  const cari = $('cari').value.toLowerCase();
+  const detail = $('isiRekap').value === 'detail';
+  const data = rekap[$('isiRekap').value].filter(d => (d.nik + ' ' + d.nama).toLowerCase().includes(cari));
+  return detail
+    ? { judul: ['Tanggal', 'NIK', 'Nama', 'Status', 'Masuk', 'Keluar', 'Telat (menit)', 'Keterangan'],
+        baris: data.map(d => [tgl(d.tanggal), d.nik, d.nama, d.status, d.masuk, d.keluar, d.telat, d.keterangan]) }
+    : { judul: ['NIK', 'Nama', 'Jadwal', 'Hadir', 'Tepat', 'Telat', 'Menit Telat', 'Izin', 'Sakit', 'Cuti', 'Tidak Hadir', 'Keluar Otomatis'],
+        baris: data.map(d => [d.nik, d.nama, d.jadwal, d.hadir, d.tepat, d.telat, d.menitTelat, d.izin, d.sakit, d.cuti, d.alpa, d.otomatis]) };
+}
+function gambarRekap() {
+  if (!rekap) return;
+  const d = dataRekap();
+  tabel('tRekap', d.judul, d.baris);
+}
+function unduh(jenis) {
+  if (!rekap) return beri('Tampilkan rekap terlebih dahulu.');
+  const d = dataRekap(), nama = 'rekap-' + $('isiRekap').value + '_' + rekap.dari + '_' + rekap.sampai;
+  if ((jenis === 'xlsx' && !window.XLSX) || (jenis === 'pdf' && !window.jspdf)) return beri('Pustaka unduhan gagal dimuat. Muat ulang halaman.');
+  if (jenis === 'xlsx') {
+    const buku = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(buku, XLSX.utils.aoa_to_sheet([d.judul, ...d.baris]), 'Rekap');
+    XLSX.writeFile(buku, nama + '.xlsx');
+  } else if (jenis === 'csv') {
+    // awalan ' mencegah teks dijalankan sebagai rumus di Excel
+    const sel = v => '"' + String(v).replace(/^([=+\-@])/, "'$1").replace(/"/g, '""') + '"';
+    const blob = new Blob(['\ufeff' + [d.judul, ...d.baris].map(b => b.map(sel).join(',')).join('\r\n')], { type: 'text/csv' });
+    const a = el('a', '', { href: URL.createObjectURL(blob), download: nama + '.csv' });
+    document.body.append(a); a.click(); a.remove();
+  } else {
+    const pdf = new jspdf.jsPDF({ orientation: 'landscape' });
+    pdf.text('Rekap Absensi WFA - Oscar Plantation Group', 14, 14);
+    pdf.setFontSize(10);
+    pdf.text('Periode ' + tgl(rekap.dari) + ' s.d. ' + tgl(rekap.sampai), 14, 21);
+    pdf.autoTable({ head: [d.judul], body: d.baris, startY: 26, styles: { fontSize: 8 }, headStyles: { fillColor: [21, 128, 61] } });
+    pdf.save(nama + '.pdf');
+  }
+}
+
+/* ---------- Izin ---------- */
+async function muatIzin() {
+  const h = await api('adm_izin', { bulan: $('izinBulan').value });
+  if (!h.ok) return;
+  const pilihan = $('izinNik').value;
+  $('izinNik').replaceChildren(el('option', 'Pilih karyawan', { value: '' }),
+    ...h.karyawan.map(k => el('option', k.nama + ' (' + k.nik + ')', { value: k.nik })));
+  $('izinNik').value = pilihan;
+  tabel('tIzin', ['Tanggal', 'Nama', 'Jenis', 'Keterangan', 'Diinput oleh', ''], h.data.map(d =>
+    [tgl(d.tanggal), d.nama + ' (' + d.nik + ')', d.jenis, d.keterangan, d.oleh, tombol('Hapus', async () => {
+      if (!await tanya('Hapus ' + d.jenis + ' ' + d.nama + ' tanggal ' + tgl(d.tanggal) + '?')) return;
+      if ((await api('adm_izinHapus', { nik: d.nik, tanggal: d.tanggal })).ok) muatIzin();
+    })]));
+}
+
+/* ---------- Karyawan ---------- */
+async function muatKaryawan() {
+  const h = await api('adm_karyawan');
+  if (!h.ok) return;
+  karyawan = h.data;
+  gambarKaryawan();
+}
+function gambarKaryawan() {
+  const cari = $('cariKaryawan').value.toLowerCase();
+  tabel('tKaryawan', ['NIK', 'Nama', 'Email', 'Role', 'Status', ''], karyawan
+    .filter(k => (k.nik + ' ' + k.nama).toLowerCase().includes(cari))
+    .map(k => [k.nik, k.nama, k.email, k.role, k.aktif ? 'Aktif' : 'Nonaktif',
+      saya.role === 'ADMIN' || k.role === 'KARYAWAN' || k.nik === saya.nik ? tombol('Edit', () => bukaForm(k)) : 'Hanya Admin IT']));
+}
+async function bukaForm(k) {
+  edit = k;
+  fotoBaru = null;
+  $('formKaryawan').reset();
+  $('pesanForm').textContent = '';
+  $('judulForm').textContent = k ? 'Edit karyawan' : 'Tambah karyawan';
+  $('fNik').value = k ? k.nik : '';
+  $('fNik').readOnly = !!k;
+  $('fNama').value = k ? k.nama : '';
+  $('fEmail').value = k ? k.email : '';
+  $('fRole').value = k ? k.role : 'KARYAWAN';
+  $('fRole').disabled = saya.role !== 'ADMIN' || (k && k.nik === saya.nik);
+  $('fAktif').value = !k || k.aktif ? '1' : '';
+  $('fAktif').disabled = !!(k && k.nik === saya.nik);
+  $('labelPassword').textContent = k ? 'Password baru (kosongkan jika tidak diubah)' : 'Password awal (min. 8 karakter)';
+  $('fPassword').required = !k;
+  $('pratinjau').hidden = true;
+  $('dKaryawan').showModal();
+  if (!k) return;
+  const h = await api('adm_fotoKaryawan', { nik: k.nik });
+  if (edit === k && !fotoBaru && h.ok && h.foto) { $('pratinjau').src = h.foto; $('pratinjau').hidden = false; }
+}
+// Potong persegi (mengutamakan bagian atas/wajah) dan perkecil ke 512 px
+$('fFoto').onchange = async () => {
+  const file = $('fFoto').files[0];
+  if (!file) return;
+  const img = new Image();
+  img.src = URL.createObjectURL(file);
+  try { await img.decode(); } catch (e) { $('pesanForm').textContent = 'File gambar tidak bisa dibaca.'; return; }
+  const sisi = Math.min(img.width, img.height), c = el('canvas', undefined, { width: 512, height: 512 });
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, 512, 512);
+  g.drawImage(img, (img.width - sisi) / 2, (img.height - sisi) / 4, sisi, sisi, 0, 0, 512, 512);
+  URL.revokeObjectURL(img.src);
+  fotoBaru = c.toDataURL('image/jpeg', 0.85);
+  $('pratinjau').src = fotoBaru;
+  $('pratinjau').hidden = false;
+};
+$('formKaryawan').onsubmit = async e => {
+  e.preventDefault();
+  const kirim = e.submitter;
+  kirim.disabled = true;
+  const data = { baru: !edit, nik: $('fNik').value.trim(), nama: $('fNama').value, email: $('fEmail').value,
+    role: $('fRole').value, aktif: !!$('fAktif').value, password: $('fPassword').value };
+  let h = await api('adm_simpan', data);
+  if (h.ok) {
+    if (h.token) simpanToken(h.token);
+    if (!edit) { edit = data; $('fNik').readOnly = true; $('fPassword').required = false; } // bila foto gagal, simpan ulang tidak dobel
+    if (fotoBaru) h = await api('adm_uploadFoto', { nik: data.nik, foto: fotoBaru });
+  }
+  kirim.disabled = false;
+  if (!h.ok) { $('pesanForm').textContent = h.pesan; return; }
+  $('dKaryawan').close();
+  beri('Data tersimpan.');
+  muatKaryawan();
+};
+
+/* ---------- Log ---------- */
+async function muatLog() {
+  const h = await api('adm_log');
+  if (h.ok) tabel('tLog', ['Waktu', 'Oleh', 'Aktivitas', 'Detail'], h.data.map(d => [d.waktu, d.oleh, d.aksi, d.detail]));
+}
+
+/* ---------- Navigasi & login ---------- */
+const muat = { hariIni: muatHariIni, jadwal: muatJadwal, rekap: muatRekap, izin: muatIzin, karyawan: muatKaryawan, log: muatLog };
+function buka(tab) {
+  if (!muat[tab]) tab = 'hariIni';
+  document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== tab);
+  document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktif', b.dataset.tab === tab));
+  history.replaceState(null, '', '#' + tab);
+  muat[tab]();
+}
+async function mulai() {
+  const h = token() ? await api('adm_saya') : { ok: false };
+  if (!h.ok) { $('panel').hidden = true; $('login').hidden = false; return; }
+  saya = h;
+  $('siapa').textContent = h.nama + ' • ' + (h.role === 'ADMIN' ? 'Admin IT' : 'HRD');
+  $('tahun').value = h.hari.slice(0, 4);
+  $('izinBulan').value = h.hari.slice(0, 7);
+  $('dari').value = h.hari.slice(0, 8) + '01';
+  $('sampai').value = h.hari;
+  $('login').hidden = true;
+  $('panel').hidden = false;
+  buka(location.hash.slice(1));
+}
+function keluar() {
+  simpanToken(null);
+  document.querySelectorAll('dialog[open]').forEach(d => d.close());
+  $('panel').hidden = true;
+  $('login').hidden = false;
+}
+
+$('login').onsubmit = async e => {
+  e.preventDefault();
+  const h = await api('login', { nik: $('nik').value.trim(), password: $('password').value });
+  if (!h.ok) return;
+  if (h.role !== 'HRD' && h.role !== 'ADMIN') return beri('Akun ini bukan HRD atau Admin IT.');
+  simpanToken(h.token);
+  $('password').value = '';
+  mulai();
+};
+$('menu').onclick = e => { if (e.target.dataset.tab) buka(e.target.dataset.tab); };
+$('btnKeluar').onclick = keluar;
+$('segarkan').onclick = muatHariIni;
+$('tahun').onchange = muatJadwal;
+$('tampilkan').onclick = muatRekap;
+$('cari').oninput = $('isiRekap').onchange = gambarRekap;
+document.querySelectorAll('[data-unduh]').forEach(b => b.onclick = () => unduh(b.dataset.unduh));
+$('izinBulan').onchange = muatIzin;
+$('formIzin').onsubmit = async e => {
+  e.preventDefault();
+  const h = await api('adm_izinSimpan', { nik: $('izinNik').value, jenis: $('izinJenis').value,
+    dari: $('izinDari').value, sampai: $('izinSampai').value, keterangan: $('izinKet').value });
+  if (!h.ok) return;
+  $('izinBulan').value = $('izinDari').value.slice(0, 7);
+  e.target.reset();
+  await muatIzin();
+  beri(h.jumlah + ' hari tersimpan.');
+};
+$('tambah').onclick = () => bukaForm(null);
+$('cariKaryawan').oninput = gambarKaryawan;
+$('tutupForm').onclick = () => $('dKaryawan').close();
+$('tutupFoto').onclick = () => $('dFoto').close();
+
+mulai();
+</script>
+</body>
+</html>
