@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>WFA Online Attendance</title>
 <link rel="manifest" href="manifest.json">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700&display=swap">
 <link rel="apple-touch-icon" href="icon.png">
 <meta name="apple-mobile-web-app-title" content="WFA Attendance">
 <meta name="theme-color" content="#14532d">
@@ -18,7 +20,7 @@
     color:#fff;text-align:center;padding:calc(22px + env(safe-area-inset-top)) 20px 62px;border-radius:0 0 50% 0/0 0 70px 0}
   h1{font-size:1.45rem;margin:6px 0 2px}
   header p{margin:0;opacity:.95}
-  .logo{display:flex;align-items:center;justify-content:center;width:100px;height:100px;margin:-50px auto 16px;background:#fff;border-radius:50%;box-shadow:0 6px 18px #0002}
+  .logo{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:100px;height:100px;margin:-50px auto 16px;background:#fff;border-radius:50%;box-shadow:0 6px 18px #0002}
   .logo img{width:74px;height:74px;object-fit:contain}
   .logo img.profil{width:92px;height:92px;border-radius:50%;object-fit:cover;object-position:top}
   .isi{padding:0 24px}
@@ -33,6 +35,8 @@
   .opsi button{color:#c2680c;padding:0}
   .versi{text-align:center;color:#6b7280;font-size:.8rem;margin-top:40px}
   #pesan{text-align:center;font-weight:600;margin:8px 20px;min-height:1.3em}
+  #berikut{text-align:center;color:#14532d;font-size:.9rem}
+  #pesan:empty{display:none}
   #telat{text-align:center;color:#b91c1c;font-weight:600}
   #pengingat{background:#fef3c7;border:1px solid #d97706;border-radius:14px;padding:12px;font-weight:600}
   .jam{display:flex;gap:12px}.jam div{flex:1;background:#f0fdf4;border-radius:16px;padding:12px;text-align:center}
@@ -54,11 +58,26 @@
     border-radius:18px 18px 0 0;padding:10px 0 calc(10px + env(safe-area-inset-bottom))}
   nav button{display:flex;flex-direction:column;align-items:center;font-size:.8rem;opacity:.8}
   nav .aktif{opacity:1;font-weight:700}
+  h1{font-family:Poppins,system-ui,sans-serif;letter-spacing:-.01em}
+  #salam{position:absolute;left:20px;top:calc(14px + env(safe-area-inset-top));font-size:.9rem}
+  #beranda header{position:relative;padding-top:calc(52px + env(safe-area-inset-top))}
+  #memuat{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:100vh;min-height:100dvh;padding:24px;text-align:center}
+  #memuat img{width:90px;height:90px;object-fit:contain}
+  .putar{width:42px;height:42px;margin:22px;border:4px solid #dcfce7;border-top-color:#15803d;border-radius:50%;animation:putar .8s linear infinite}
+  @keyframes putar{to{transform:rotate(360deg)}}
 </style>
 </head>
 <body>
 <main>
-  <section id="login">
+  <section id="memuat" hidden>
+    <img src="logo.png" alt="">
+    <div class="putar" id="putar"></div>
+    <p id="teksMemuat" role="status">Memuat...</p>
+    <button id="btnUlang" class="utama" hidden>Coba Lagi</button>
+    <button id="btnKeLogin" class="garis" hidden>Ke halaman login</button>
+  </section>
+
+  <section id="login" hidden>
     <header><h1>WFA Online Attendance</h1><p>Oscar Plantation Group</p></header>
     <div class="logo"><img src="logo.png" alt="Logo Oscar Plantation Group"></div>
     <form id="formLogin" class="isi">
@@ -77,12 +96,13 @@
   </section>
 
   <section id="beranda" hidden>
-    <header><h1 id="nama"></h1><p id="salam"></p></header>
+    <header><p id="salam"></p><h1 id="nama"></h1><p id="nikKaryawan"></p></header>
     <div class="logo"><img id="foto" src="logo.png" alt="Foto profil"></div>
     <div class="isi">
       <p id="info" style="text-align:center"></p>
       <div class="jam"><div>Masuk<b id="jamMasuk">--:--</b></div><div>Keluar<b id="jamKeluar">--:--</b></div></div>
       <p id="telat" hidden></p>
+      <p id="berikut"></p>
       <p id="pengingat" hidden>Anda belum absen keluar. Silakan absen keluar sekarang.</p>
       <button id="btnAbsen" class="utama">Absen Masuk</button>
       <div id="kamera" hidden>
@@ -102,6 +122,13 @@
       <input type="month" id="bulan" aria-label="Bulan">
       <div class="jam"><div>Hadir<b id="jumlahHadir">0</b></div><div>Tidak hadir<b id="jumlahAbsen" style="color:#dc2626">0</b></div></div>
       <div id="grafik"></div>
+    </div>
+  </section>
+
+  <section id="riwayat" hidden>
+    <div class="bar">Riwayat Absen</div>
+    <div class="isi">
+      <input type="month" id="bulanRiwayat" aria-label="Bulan">
       <div id="daftar"></div>
     </div>
   </section>
@@ -127,6 +154,9 @@
 
 const $ = id => document.getElementById(id);
 let stream = null, posisi = null, jenis = 'masuk', fotoUntuk = null;
+
+const tanggalPanjang = t => new Date(t + 'T00:00').toLocaleDateString('id-ID',
+  { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 function pasangFoto(data) {
   $('foto').src = data || 'logo.png';
@@ -176,6 +206,12 @@ const simpan = {
   }
 };
 
+// NIK diambil dari token login, jadi server tidak perlu diubah
+function nikDariToken() {
+  try { return JSON.parse(atob(simpan.get().split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).nik; }
+  catch (e) { return ''; }
+}
+
 const pesan = t => $('pesan').textContent = t;
 
 function popup(jenisPopup, judul, isi) {
@@ -208,28 +244,35 @@ function tampil(h) {
   if (h.keluar) { keluar(); pesan(h.pesan); return; }
   if (!h.ok) { pesan(h.pesan); return; }
   if (!$('login').hidden) buka('beranda');
+  else if (!$('memuat').hidden) {
+    let terakhir = 'beranda';
+    try { terakhir = sessionStorage.getItem('layar') || 'beranda'; } catch (e) {}
+    buka(terakhir);
+    if (terakhir === 'dashboard' || terakhir === 'riwayat') muatRiwayat();
+  }
   muatFoto();
   $('nama').textContent = h.nama;
   const jamKini = new Date().getHours();
   $('salam').textContent = jamKini < 11 ? 'Selamat pagi' : jamKini < 15 ? 'Selamat siang' : jamKini < 18 ? 'Selamat sore' : 'Selamat malam';
-  $('info').textContent = new Date(h.tanggal + 'T00:00').toLocaleDateString('id-ID',
-    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+  $('salam').textContent += ',';
+  $('nikKaryawan').textContent = 'NIK ' + nikDariToken();
+  $('info').textContent = tanggalPanjang(h.tanggal);
   $('jamMasuk').textContent = h.jam || '--:--';
   $('jamKeluar').textContent = h.jamKeluar || '--:--';
   const pulang = !!h.jam;
   jenis = pulang ? 'keluar' : 'masuk';
   $('btnAbsen').textContent = pulang ? 'Absen Keluar' : 'Absen Masuk';
   $('btnAbsen').hidden = !!h.jamKeluar || (!pulang && !h.wfa) || !$('kamera').hidden;
-  $('telat').hidden = !h.telat;
+  $('telat').hidden = !h.jam || !h.telat;
   $('telat').textContent = 'Anda terlambat ' + h.telat + ' menit.';
   $('pengingat').hidden = !h.ingatkan;
   if (h.ingatkan && !sudahDiingatkan) {
     sudahDiingatkan = true;
     popup('info', 'Pengingat', 'Anda belum absen keluar. Silakan absen keluar sekarang.');
   }
-  pesan(h.jamKeluar ? 'Masuk ' + h.jam + ', keluar ' + h.jamKeluar + ' WIB'
-    : h.jam ? 'Sudah absen masuk pukul ' + h.jam + ' WIB'
-    : h.wfa ? 'Hari ini jadwal WFA.' : 'Hari ini bukan jadwal WFA.');
+  pesan(h.jam ? '' : h.wfa ? 'Hari ini jadwal WFA.' : 'Hari ini bukan jadwal WFA.');
+  $('berikut').textContent = h.berikut === undefined ? ''
+    : h.berikut ? 'Jadwal WFA berikutnya: ' + tanggalPanjang(h.berikut) : 'Belum ada jadwal WFA berikutnya.';
 }
 
 // Perbarui status saat aplikasi dibuka lagi dan tiap 5 menit (untuk pengingat pukul 19.00)
@@ -335,8 +378,9 @@ $('btnFoto').onclick = async () => {
 $('btnKeluar').onclick = keluar;
 $('navHome').onclick = () => { buka('beranda'); segarkan(); };
 $('navDashboard').onclick = () => { matikanKamera(); buka('dashboard'); muatRiwayat(); };
-$('btnRiwayat').onclick = $('navDashboard').onclick;
-$('bulan').onchange = muatRiwayat;
+$('btnRiwayat').onclick = () => { matikanKamera(); buka('riwayat'); muatRiwayat(); };
+$('bulan').onchange = () => { $('bulanRiwayat').value = $('bulan').value; muatRiwayat(); };
+$('bulanRiwayat').onchange = () => { $('bulan').value = $('bulanRiwayat').value; muatRiwayat(); };
 $('mata').onclick = () => {
   const p = $('password');
   p.type = p.type === 'password' ? 'text' : 'password';
@@ -346,8 +390,9 @@ $('lupa').onclick = () => popup('info', 'Lupa Password', 'Silakan hubungi HR unt
 $('popupTutup').onclick = () => $('popup').hidden = true;
 
 function buka(layar) {
-  ['login', 'beranda', 'dashboard'].forEach(id => $(id).hidden = id !== layar);
-  $('nav').hidden = layar === 'login';
+  ['memuat', 'login', 'beranda', 'dashboard', 'riwayat'].forEach(id => $(id).hidden = id !== layar);
+  $('nav').hidden = layar === 'login' || layar === 'memuat';
+  if (layar !== 'memuat') try { sessionStorage.setItem('layar', layar); } catch (e) {}
   if (layar === 'login') $('btnMasuk').after($('pesan'));
   if (layar === 'beranda') $('info').after($('pesan'));
   $('navHome').classList.toggle('aktif', layar === 'beranda');
@@ -391,13 +436,14 @@ async function muatRiwayat() {
     const d = new Date();
     $('bulan').value = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
   }
+  $('bulanRiwayat').value = $('bulan').value;
   const diminta = $('bulan').value;
   $('grafik').replaceChildren();
   $('daftar').textContent = 'Memuat...';
   const h = await panggil({ aksi: 'riwayat', token: simpan.get(), bulan: diminta });
   if (diminta !== $('bulan').value) return;
   if (h.keluar) return tampil(h);
-  if (!h.ok) { $('daftar').textContent = h.pesan; return; }
+  if (!h.ok) { $('daftar').textContent = $('grafik').textContent = h.pesan; return; }
   const telat = h.data.filter(d => d.telat).length;
   $('jumlahHadir').textContent = h.data.length;
   $('jumlahAbsen').textContent = h.absen;
@@ -417,10 +463,21 @@ async function muatRiwayat() {
   if (!h.data.length) $('daftar').textContent = 'Belum ada data absen.';
 }
 
-if (simpan.get()) {
-  pesan('Memuat...');
-  panggil({ aksi: 'status', token: simpan.get() }).then(tampil);
+async function mulai() {
+  buka('memuat');
+  $('putar').hidden = false;
+  $('btnUlang').hidden = $('btnKeLogin').hidden = true;
+  $('teksMemuat').textContent = 'Memuat...';
+  const h = await panggil({ aksi: 'status', token: simpan.get() });
+  if (h.ok || h.keluar) return tampil(h);
+  $('putar').hidden = true;
+  $('teksMemuat').textContent = h.pesan;
+  $('btnUlang').hidden = $('btnKeLogin').hidden = false;
 }
+$('btnUlang').onclick = mulai;
+$('btnKeLogin').onclick = keluar;
+if (simpan.get()) mulai();
+else buka('login');
 </script>
 </body>
 </html>
