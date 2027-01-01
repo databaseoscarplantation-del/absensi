@@ -62,6 +62,11 @@
     <button data-tab="rekap">Rekap</button>
     <button data-tab="izin">Izin / Sakit / Cuti</button>
     <button data-tab="karyawan">Karyawan</button>
+    <button data-tab="cuti">Cuti</button>
+    <button data-tab="data">Email & Sisa Cuti</button>
+    <button data-tab="dinas">Dinas Libur</button>
+    <button data-tab="libur">Libur Nasional</button>
+    <button data-tab="persetujuan" id="tabSetuju">Persetujuan</button>
     <button data-tab="log">Log</button>
   </nav>
   <main>
@@ -109,6 +114,45 @@
       <div class="gulir"><table id="tKaryawan"></table></div>
     </section>
 
+    <section id="cuti">
+      <div class="baris"><label>Tampilkan<select id="isiCuti"><option value="pengajuan">Pengajuan cuti</option><option value="saldo">Saldo per karyawan</option></select></label>
+        <label style="flex:1">Cari nama / NIK<input id="cariCuti"></label><button id="unduhCuti">Unduh Excel</button></div>
+      <p>Konfirmasi HRD dilakukan dari menu Cuti di aplikasi.</p>
+      <div class="gulir"><table id="tCuti"></table></div>
+    </section>
+
+    <section id="data">
+      <p id="ketData"></p>
+      <div class="baris"><button class="utama" id="simpanData">Simpan perubahan</button></div>
+      <div class="gulir"><table id="tData"></table></div>
+    </section>
+
+    <section id="dinas">
+      <form id="formDinas" class="kartu baris">
+        <label>Karyawan HO<select id="dinasNik" required></select></label>
+        <label>Dari<input type="date" id="dinasDari" required></label>
+        <label>Sampai<input type="date" id="dinasSampai"></label>
+        <label style="flex:1">Keterangan / tujuan<input id="dinasKet" maxlength="200"></label>
+        <button class="utama">Simpan</button>
+      </form>
+      <p>Hanya Sabtu, Minggu, dan libur nasional dalam rentang itu yang dihitung.</p>
+      <div class="gulir"><table id="tDinas"></table></div>
+    </section>
+
+    <section id="libur">
+      <form id="formLibur" class="kartu baris">
+        <label>Tanggal<input type="date" id="liburTgl" required></label>
+        <label style="flex:1">Keterangan<input id="liburKet" required maxlength="100"></label>
+        <button class="utama">Tambah</button>
+      </form>
+      <div class="gulir"><table id="tLibur"></table></div>
+    </section>
+
+    <section id="persetujuan">
+      <p>Perubahan data dari HRD berlaku setelah disetujui.</p>
+      <div class="gulir"><table id="tSetuju"></table></div>
+    </section>
+
     <section id="log">
       <p>200 aktivitas admin terakhir.</p>
       <div class="gulir"><table id="tLog"></table></div>
@@ -122,7 +166,14 @@
     <label>NIK<input id="fNik" required pattern="[A-Za-z0-9._\-]{1,30}"></label>
     <label>Nama<input id="fNama" required maxlength="100"></label>
     <label>Email<input id="fEmail" type="email"></label>
-    <label>Role<select id="fRole"><option value="KARYAWAN">Karyawan</option><option value="HRD">HRD</option><option value="ADMIN">Admin IT</option></select></label>
+    <label>Jabatan<input id="fJabatan" maxlength="100"></label>
+    <label>Departemen<input id="fDept" maxlength="100"></label>
+    <label>Lokasi<select id="fLokasi"><option>HO</option><option>SITE</option><option>OPAL</option><option>RO</option></select></label>
+    <label>Tanggal masuk<input id="fMasuk" type="date"></label>
+    <label>NIK Atasan Langsung<input id="fAtasan1"></label>
+    <label>NIK Atasan Tidak Langsung<input id="fAtasan2"></label>
+    <label>Jenis akun<select id="fAbsensi"><option value="1">Karyawan (absen dan cuti)</option><option value="">Direksi (approval saja)</option></select></label>
+    <label>Role<select id="fRole"><option value="KARYAWAN">Karyawan</option><option value="HRD">HRD</option><option value="KEPALA_HRD">Kepala Dept. HRD</option><option value="ADMIN">Admin IT</option></select></label>
     <label>Status<select id="fAktif"><option value="1">Aktif</option><option value="">Nonaktif</option></select></label>
     <label><span id="labelPassword"></span><input id="fPassword" type="password" minlength="8" autocomplete="new-password"></label>
     <label>Foto profil<input id="fFoto" type="file" accept="image/*"></label>
@@ -144,6 +195,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
 <script>
 const $ = id => document.getElementById(id);
+const PESAN_TUNGGU = 'Terkirim. Menunggu persetujuan Kepala Dept. HRD.';
 let saya = null, rekap = null, karyawan = [], fotoBaru = null, edit = null, timer;
 
 function token() {
@@ -171,7 +223,7 @@ async function api(aksi, data = {}) {
     const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
       body: JSON.stringify(Object.assign({ aksi: aksi, token: token() }, data)) });
     const h = await r.json();
-    beri(h.ok ? '' : h.pesan);
+    beri(h.ok ? (h.menunggu === true ? PESAN_TUNGGU : '') : h.pesan);
     if (h.keluar) keluar();
     return h;
   } catch (e) {
@@ -343,7 +395,7 @@ function gambarKaryawan() {
   tabel('tKaryawan', ['NIK', 'Nama', 'Email', 'Role', 'Status', ''], karyawan
     .filter(k => (k.nik + ' ' + k.nama).toLowerCase().includes(cari))
     .map(k => [k.nik, k.nama, k.email, k.role, k.aktif ? 'Aktif' : 'Nonaktif',
-      saya.role === 'ADMIN' || k.role === 'KARYAWAN' || k.nik === saya.nik ? tombol('Edit', () => bukaForm(k)) : 'Hanya Admin IT']));
+      saya.role === 'ADMIN' || k.role === 'KARYAWAN' || k.nik === saya.nik || (saya.role === 'KEPALA_HRD' && k.role !== 'ADMIN') ? tombol('Edit', () => bukaForm(k)) : 'Hanya Admin IT']));
 }
 async function bukaForm(k) {
   edit = k;
@@ -355,6 +407,13 @@ async function bukaForm(k) {
   $('fNik').readOnly = !!k;
   $('fNama').value = k ? k.nama : '';
   $('fEmail').value = k ? k.email : '';
+  $('fJabatan').value = k ? k.jabatan : '';
+  $('fDept').value = k ? k.dept : '';
+  $('fLokasi').value = k && k.lokasi ? k.lokasi : 'HO';
+  $('fMasuk').value = k ? k.masuk : '';
+  $('fAtasan1').value = k ? k.atasan1 : '';
+  $('fAtasan2').value = k ? k.atasan2 : '';
+  $('fAbsensi').value = !k || k.absensi ? '1' : '';
   $('fRole').value = k ? k.role : 'KARYAWAN';
   $('fRole').disabled = saya.role !== 'ADMIN' || (k && k.nik === saya.nik);
   $('fAktif').value = !k || k.aktif ? '1' : '';
@@ -389,7 +448,9 @@ $('formKaryawan').onsubmit = async e => {
   const kirim = e.submitter;
   kirim.disabled = true;
   const data = { baru: !edit, nik: $('fNik').value.trim(), nama: $('fNama').value, email: $('fEmail').value,
-    role: $('fRole').value, aktif: !!$('fAktif').value, password: $('fPassword').value };
+    role: $('fRole').value, aktif: !!$('fAktif').value, password: $('fPassword').value,
+    jabatan: $('fJabatan').value, dept: $('fDept').value, lokasi: $('fLokasi').value, masuk: $('fMasuk').value,
+    atasan1: $('fAtasan1').value.trim(), atasan2: $('fAtasan2').value.trim(), absensi: !!$('fAbsensi').value };
   let h = await api('adm_simpan', data);
   if (h.ok) {
     if (h.token) simpanToken(h.token);
@@ -399,7 +460,7 @@ $('formKaryawan').onsubmit = async e => {
   kirim.disabled = false;
   if (!h.ok) { $('pesanForm').textContent = h.pesan; return; }
   $('dKaryawan').close();
-  beri('Data tersimpan.');
+  beri(h.menunggu ? PESAN_TUNGGU : 'Data tersimpan.');
   muatKaryawan();
 };
 
@@ -409,8 +470,87 @@ async function muatLog() {
   if (h.ok) tabel('tLog', ['Waktu', 'Oleh', 'Aktivitas', 'Detail'], h.data.map(d => [d.waktu, d.oleh, d.aksi, d.detail]));
 }
 
+/* ---------- Cuti ---------- */
+let cuti = null, dataAwal = [];
+async function muatCuti() {
+  const h = await api('adm_cuti');
+  if (!h.ok) return;
+  cuti = h;
+  gambarCuti();
+}
+function isiTabelCuti() {
+  const cari = $('cariCuti').value.toLowerCase(), saldo = $('isiCuti').value === 'saldo';
+  const data = cuti[$('isiCuti').value].filter(d => (d.nik + ' ' + d.nama).toLowerCase().includes(cari));
+  return saldo
+    ? { judul: ['NIK', 'Nama', 'Jatah ' + cuti.tahun, 'Bawaan', 'Terpakai', 'Sisa', 'Sisa Day Off', 'Hari Dinas Libur'],
+        baris: data.map(d => [d.nik, d.nama, d.jatah, d.bawaan, d.terpakai, d.sisa, d.dayOff, d.dinas]) }
+    : { judul: ['NIK', 'Nama', 'Jenis', 'Mulai', 'Selesai', 'Hari', 'Pengganti', 'Status', 'Riwayat'],
+        baris: data.map(d => [d.nik, d.nama, d.jenis, tgl(d.mulai), tgl(d.selesai), d.hari, d.pengganti, d.status, d.riwayat]) };
+}
+function gambarCuti() {
+  if (!cuti) return;
+  const d = isiTabelCuti();
+  tabel('tCuti', d.judul, d.baris);
+}
+
+/* ---------- Email & sisa cuti ---------- */
+async function muatData() {
+  const h = await api('adm_data');
+  if (!h.ok) return;
+  $('ketData').textContent = 'Isi email dan sisa cuti tahunan ' + h.tahun + '. Hanya baris yang diubah yang disimpan.';
+  dataAwal = h.data.map(d => Object.assign({}, d,
+    { iEmail: el('input', undefined, { type: 'email', value: d.email }), iSisa: el('input', undefined, { type: 'number', min: 0, max: 30, value: d.sisa }) }));
+  tabel('tData', ['NIK', 'Nama', 'Email', 'Sisa cuti ' + h.tahun], dataAwal.map(d => [d.nik, d.nama, d.iEmail, d.iSisa]));
+}
+async function simpanData() {
+  const rows = dataAwal.filter(d => d.iEmail.value.trim() !== d.email || d.iSisa.value !== String(d.sisa))
+    .map(d => ({ nik: d.nik, email: d.iEmail.value.trim(), sisa: d.iSisa.value }));
+  if (!rows.length) return beri('Belum ada perubahan.');
+  const h = await api('adm_dataSimpan', { rows: rows });
+  if (h.ok) { await muatData(); beri(h.menunggu ? PESAN_TUNGGU : 'Tersimpan.'); }
+}
+
+/* ---------- Dinas & libur ---------- */
+async function muatDinas() {
+  const h = await api('adm_dinas');
+  if (!h.ok) return;
+  const pilih = $('dinasNik').value;
+  $('dinasNik').replaceChildren(el('option', 'Pilih karyawan', { value: '' }),
+    ...h.karyawan.map(k => el('option', k.nama + ' (' + k.nik + ')', { value: k.nik })));
+  $('dinasNik').value = pilih;
+  tabel('tDinas', ['Tanggal', 'Nama', 'Keterangan', ''], h.data.map(d => [tgl(d.tanggal), d.nama + ' (' + d.nik + ')', d.keterangan,
+    tombol('Hapus', async () => {
+      if (!await tanya('Hapus dinas ' + d.nama + ' tanggal ' + tgl(d.tanggal) + '?')) return;
+      if ((await api('adm_dinasHapus', { nik: d.nik, tanggal: d.tanggal })).ok) muatDinas();
+    })]));
+}
+async function muatLibur() {
+  const h = await api('adm_libur');
+  if (!h.ok) return;
+  tabel('tLibur', ['Tanggal', 'Keterangan', ''], Object.keys(h.data).sort().reverse().map(t => [tgl(t), h.data[t],
+    tombol('Hapus', async () => {
+      if (!await tanya('Hapus libur ' + tgl(t) + '?')) return;
+      if ((await api('adm_liburSet', { tanggal: t, hapus: true })).ok) muatLibur();
+    })]));
+}
+
+/* ---------- Persetujuan ---------- */
+async function muatSetuju() {
+  const h = await api('adm_persetujuan');
+  if (!h.ok) return;
+  const putus = async (d, setuju) => {
+    if (!await tanya((setuju ? 'Setujui' : 'Tolak') + ' perubahan dari ' + d.oleh + '?')) return;
+    if ((await api('adm_putuskan', { id: d.id, setuju: setuju })).ok) muatSetuju();
+  };
+  tabel('tSetuju', ['Waktu', 'Pengaju', 'Perubahan', 'Status', ''], h.data.map(d => [d.waktu, d.oleh,
+    el('div', d.ringkasan, { style: 'white-space:normal;min-width:220px;max-width:460px;overflow-wrap:anywhere' }),
+    d.status + (d.pemutus ? ' oleh ' + d.pemutus : ''),
+    d.status === 'MENUNGGU' && saya.role !== 'HRD' ? [tombol('Setujui', () => putus(d, true)), tombol('Tolak', () => putus(d, false))] : '']));
+}
+
 /* ---------- Navigasi & login ---------- */
-const muat = { hariIni: muatHariIni, jadwal: muatJadwal, rekap: muatRekap, izin: muatIzin, karyawan: muatKaryawan, log: muatLog };
+const muat = { hariIni: muatHariIni, jadwal: muatJadwal, rekap: muatRekap, izin: muatIzin, karyawan: muatKaryawan, log: muatLog,
+  cuti: muatCuti, data: muatData, dinas: muatDinas, libur: muatLibur, persetujuan: muatSetuju };
 function buka(tab) {
   if (!muat[tab]) tab = 'hariIni';
   document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== tab);
@@ -422,7 +562,8 @@ async function mulai() {
   const h = token() ? await api('adm_saya') : { ok: false };
   if (!h.ok) { $('panel').hidden = true; $('login').hidden = false; return; }
   saya = h;
-  $('siapa').textContent = h.nama + ' • ' + (h.role === 'ADMIN' ? 'Admin IT' : 'HRD');
+  $('siapa').textContent = h.nama + ' • ' + ({ ADMIN: 'Admin IT', KEPALA_HRD: 'Kepala Dept. HRD' }[h.role] || 'HRD');
+  $('tabSetuju').textContent = 'Persetujuan' + (h.menunggu ? ' (' + h.menunggu + ')' : '');
   $('tahun').value = h.hari.slice(0, 4);
   $('izinBulan').value = h.hari.slice(0, 7);
   $('dari').value = h.hari.slice(0, 8) + '01';
@@ -442,7 +583,7 @@ $('login').onsubmit = async e => {
   e.preventDefault();
   const h = await api('login', { nik: $('nik').value.trim(), password: $('password').value });
   if (!h.ok) return;
-  if (h.role !== 'HRD' && h.role !== 'ADMIN') return beri('Akun ini bukan HRD atau Admin IT.');
+  if (['HRD', 'KEPALA_HRD', 'ADMIN'].indexOf(h.role) < 0) return beri('Akun ini bukan HRD atau Admin IT.');
   simpanToken(h.token);
   $('password').value = '';
   mulai();
@@ -463,7 +604,32 @@ $('formIzin').onsubmit = async e => {
   $('izinBulan').value = $('izinDari').value.slice(0, 7);
   e.target.reset();
   await muatIzin();
-  beri(h.jumlah + ' hari tersimpan.');
+  beri(h.menunggu ? PESAN_TUNGGU : h.jumlah + ' hari tersimpan.');
+};
+$('isiCuti').onchange = $('cariCuti').oninput = gambarCuti;
+$('unduhCuti').onclick = () => {
+  if (!cuti || !window.XLSX) return beri('Data atau pustaka belum siap.');
+  const d = isiTabelCuti(), buku = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(buku, XLSX.utils.aoa_to_sheet([d.judul, ...d.baris]), 'Cuti');
+  XLSX.writeFile(buku, 'cuti-' + $('isiCuti').value + '-' + cuti.tahun + '.xlsx');
+};
+$('simpanData').onclick = simpanData;
+$('formDinas').onsubmit = async e => {
+  e.preventDefault();
+  const h = await api('adm_dinasSimpan', { nik: $('dinasNik').value, dari: $('dinasDari').value,
+    sampai: $('dinasSampai').value, keterangan: $('dinasKet').value });
+  if (!h.ok) return;
+  e.target.reset();
+  await muatDinas();
+  beri(h.menunggu ? PESAN_TUNGGU : h.jumlah + ' hari libur tercatat.');
+};
+$('formLibur').onsubmit = async e => {
+  e.preventDefault();
+  const h = await api('adm_liburSet', { tanggal: $('liburTgl').value, keterangan: $('liburKet').value });
+  if (!h.ok) return;
+  e.target.reset();
+  await muatLibur();
+  beri(h.menunggu ? PESAN_TUNGGU : 'Tersimpan.');
 };
 $('tambah').onclick = () => bukaForm(null);
 $('cariKaryawan').oninput = gambarKaryawan;

@@ -41,7 +41,7 @@
   #pengingat{background:#fef3c7;border:1px solid #d97706;border-radius:14px;padding:12px;font-weight:600}
   .jam{display:flex;gap:12px}.jam div{flex:1;background:#f0fdf4;border-radius:16px;padding:12px;text-align:center}
   .jam b{display:block;font-size:1.35rem;color:#15803d}
-  .menu{display:flex;justify-content:center;align-items:flex-start;gap:24px;margin:22px 0}
+  .menu{display:flex;flex-wrap:wrap;justify-content:center;align-items:flex-start;gap:18px 22px;margin:22px 0}
   .menu button{font-size:.9rem;padding:0}
   .bulat{display:flex;align-items:center;justify-content:center;width:64px;height:64px;margin:0 auto 6px;border-radius:50%;background:#dcfce7;color:#15803d}
   svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -115,6 +115,7 @@
       </div>
       <div class="menu">
         <button id="btnRiwayat"><span class="bulat"><svg viewBox="0 0 24 24"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/></svg></span>Riwayat</button>
+        <button id="btnCuti"><span class="bulat"><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M9 15l2 2 4-4"/></svg></span><span id="labelCuti">Cuti</span></button>
         <button id="btnSandi"><span class="bulat"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span>Ganti Password</button>
         <button id="btnAdmin" hidden><span class="bulat"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-4 3-6 6-6s6 2 6 6M17 7v6M14 10h6"/></svg></span>Panel Admin</button>
       </div>
@@ -269,7 +270,16 @@ function tampil(h) {
   }
   muatFoto();
   $('nama').textContent = h.nama;
-  $('btnAdmin').hidden = h.role !== 'HRD' && h.role !== 'ADMIN';
+  $('btnAdmin').hidden = ['HRD', 'KEPALA_HRD', 'ADMIN'].indexOf(h.role) < 0;
+  $('labelCuti').textContent = h.tugas ? 'Cuti (' + h.tugas + ')' : 'Cuti';
+  document.querySelector('.jam').hidden = h.absensi === false;
+  $('info').hidden = false;
+  if (h.absensi === false) $('pesan').textContent = 'Akun approval cuti.';
+  if (h.wajibGanti) {
+    $('sandiBox').hidden = false;
+    $('batalSandi').hidden = true;
+    $('pesanSandi').textContent = 'Demi keamanan, ganti password awal Anda.';
+  }
   const jamKini = new Date().getHours();
   $('salam').textContent = jamKini < 11 ? 'Selamat pagi' : jamKini < 15 ? 'Selamat siang' : jamKini < 18 ? 'Selamat sore' : 'Selamat malam';
   $('salam').textContent += ',';
@@ -289,13 +299,13 @@ function tampil(h) {
     popup('info', 'Pengingat', 'Anda belum absen keluar. Silakan absen keluar sekarang.');
   }
   pesan(h.jam ? '' : h.wfa ? 'Hari ini jadwal WFA.' : 'Hari ini bukan jadwal WFA.');
-  $('berikut').textContent = h.berikut === undefined ? ''
+  $('berikut').textContent = h.berikut === undefined || h.absensi === false ? ''
     : h.berikut ? 'Jadwal WFA berikutnya: ' + tanggalPanjang(h.berikut) : 'Belum ada jadwal WFA berikutnya.';
 }
 
 // Perbarui status saat aplikasi dibuka lagi dan tiap 5 menit (untuk pengingat pukul 19.00)
 async function segarkan() {
-  if (document.hidden || !simpan.get() || !$('kamera').hidden || $('btnAbsen').disabled) return;
+  if (document.hidden || !simpan.get() || !$('sandiBox').hidden || !$('kamera').hidden || $('btnAbsen').disabled) return;
   const h = await panggil({ aksi: 'status', token: simpan.get() }, 1);
   if (h.ok || h.keluar) tampil(h);
 }
@@ -396,7 +406,8 @@ $('btnFoto').onclick = async () => {
 
 $('btnKeluar').onclick = keluar;
 $('btnAdmin').onclick = () => location.href = 'admin.html';
-$('btnSandi').onclick = () => { $('formSandi').reset(); $('pesanSandi').textContent = ''; $('sandiBox').hidden = false; };
+$('btnCuti').onclick = () => location.href = 'cuti.html';
+$('btnSandi').onclick = () => { $('batalSandi').hidden = false; $('formSandi').reset(); $('pesanSandi').textContent = ''; $('sandiBox').hidden = false; };
 $('batalSandi').onclick = () => $('sandiBox').hidden = true;
 $('formSandi').onsubmit = async e => {
   e.preventDefault();
@@ -413,6 +424,7 @@ $('formSandi').onsubmit = async e => {
   fotoUntuk = h.token;
   $('sandiBox').hidden = true;
   popup('sukses', 'Berhasil', 'Password Anda sudah diganti.');
+  segarkan();
 };
 $('navHome').onclick = () => { buka('beranda'); segarkan(); };
 $('navDashboard').onclick = () => { matikanKamera(); buka('dashboard'); muatRiwayat(); };

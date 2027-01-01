@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Cuti Online</title>
+<meta name="theme-color" content="#14532d">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,sans-serif;background:#e8f0ea;color:#1f2937}
+  main{max-width:430px;margin:0 auto;min-height:100vh;background:#fff;padding-bottom:40px}
+  [hidden]{display:none!important}
+  .bar{display:flex;gap:14px;align-items:center;background:#15803d;color:#fff;padding:calc(18px + env(safe-area-inset-top)) 20px 18px;font-weight:600}
+  .bar a{color:#fff;text-decoration:none;font-size:1.3rem}
+  .isi{padding:0 18px}
+  h3{margin:22px 0 8px;color:#14532d}
+  input,select,textarea,button{width:100%;font:inherit;font-size:16px;padding:12px;margin:5px 0;border:1px solid #d1d5db;border-radius:12px;background:#fff}
+  button{cursor:pointer;background:#15803d;border-color:#15803d;color:#fff;font-weight:600}
+  button.garis{background:#fff;color:#15803d}
+  button.merah{background:#fff;border-color:#dc2626;color:#dc2626}
+  button:disabled{opacity:.45}
+  label{font-size:.85rem;display:block}
+  .dua{display:flex;gap:10px}.dua>*{flex:1;min-width:0}
+  .kartu{background:#f0fdf4;border-radius:14px;padding:12px 14px;margin:10px 0;font-size:.9rem;overflow-wrap:anywhere}
+  .kartu pre{white-space:pre-wrap;font:inherit;font-size:.78rem;color:#4b5563;margin:6px 0 0}
+  .angka{display:flex;gap:10px;margin-top:14px}
+  .angka div{flex:1;background:#f0fdf4;border-radius:14px;padding:10px;text-align:center;font-size:.85rem}
+  .angka b{display:block;font-size:1.5rem;color:#15803d}
+  #pesan{position:fixed;left:16px;right:16px;bottom:16px;max-width:398px;margin:auto;background:#14532d;color:#fff;padding:12px;border-radius:14px;text-align:center}
+</style>
+</head>
+<body>
+<main>
+  <div class="bar"><a href="./" aria-label="Kembali">&#8592;</a>Cuti Online</div>
+  <div class="isi">
+    <div id="bagianTugas" hidden><h3>Menunggu tindakan Anda</h3><div id="tugas"></div></div>
+
+    <div id="bagianPemohon" hidden>
+      <div class="angka" id="saldo"></div>
+      <p id="ketSaldo" style="font-size:.82rem;color:#4b5563"></p>
+      <h3>Ajukan cuti</h3>
+      <form id="form">
+        <label>Jenis<select id="jenis"></select></label>
+        <div class="dua">
+          <label>Mulai<input type="date" id="mulai" required></label>
+          <label>Selesai<input type="date" id="selesai" required></label>
+        </div>
+        <p id="hitung" role="status" style="font-weight:600"></p>
+        <label>Alasan<textarea id="alasan" rows="2" maxlength="300" required></textarea></label>
+        <label>Karyawan pengganti (opsional)<select id="pengganti"></select></label>
+        <button id="kirim">Kirim Pengajuan</button>
+      </form>
+      <h3>Pengajuan saya</h3>
+      <div id="milik"></div>
+    </div>
+  </div>
+</main>
+<p id="pesan" role="status" hidden></p>
+
+<script src="config.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const STATUS = { PENGGANTI: 'Menunggu pengganti', ATASAN1: 'Menunggu atasan', ATASAN2: 'Menunggu atasan tidak langsung',
+  HRD: 'Disetujui, menunggu konfirmasi HRD', SELESAI: 'Disetujui', DITOLAK: 'Ditolak', BATAL: 'Dibatalkan' };
+let timer;
+
+function token() {
+  try { return localStorage.getItem('token') || sessionStorage.getItem('token'); } catch (e) { return null; }
+}
+function beri(t, lama = 6000) {
+  $('pesan').textContent = t;
+  $('pesan').hidden = !t;
+  clearTimeout(timer);
+  if (t) timer = setTimeout(() => $('pesan').hidden = true, lama);
+}
+async function api(aksi, data = {}) {
+  try {
+    const r = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain' },
+      body: JSON.stringify(Object.assign({ aksi: aksi, token: token() }, data)) });
+    const h = await r.json();
+    if (h.keluar) location.href = './';
+    return h;
+  } catch (e) {
+    return { ok: false, pesan: 'Gagal terhubung. Cek daftar pengajuan sebelum mengulang.' };
+  }
+}
+function el(tag, isi, atribut) {
+  const e = document.createElement(tag);
+  if (isi !== undefined) e.textContent = isi;
+  return Object.assign(e, atribut);
+}
+const tgl = t => t.split('-').reverse().join('/');
+
+function kartu(c) {
+  const k = el('div', undefined, { className: 'kartu' });
+  k.append(el('b', c.nama + ' — ' + c.jenis),
+    el('div', tgl(c.mulai) + ' s.d. ' + tgl(c.selesai) + ' (' + c.hari + ' hari)'),
+    el('div', 'Alasan: ' + c.alasan + (c.pengganti ? ' • Pengganti: ' + c.pengganti : '')),
+    el('b', STATUS[c.status] || c.status), el('pre', c.riwayat));
+  return k;
+}
+
+async function proses(tombol, aksi, data, tanya) {
+  if (tanya && !confirmKedua(tombol)) return;
+  tombol.disabled = true;
+  const h = await api(aksi, data);
+  tombol.disabled = false;
+  if (!h.ok) return beri(h.pesan);
+  beri('Berhasil disimpan.');
+  muat();
+}
+// Konfirmasi tanpa dialog browser: ketuk dua kali
+function confirmKedua(b) {
+  if (b.dataset.yakin) return true;
+  b.dataset.yakin = '1';
+  const asli = b.textContent;
+  b.textContent = 'Ketuk lagi untuk memastikan';
+  setTimeout(() => { delete b.dataset.yakin; b.textContent = asli; }, 3000);
+  return false;
+}
+
+function tugas(c) {
+  const k = kartu(c), tombol = (teks, kelas) => el('button', teks, { type: 'button', className: kelas || '' });
+  const catatan = el('input', undefined, { placeholder: 'Catatan (wajib bila menolak)', maxLength: 200 });
+  const atasan = c.status === 'ATASAN1' || c.status === 'ATASAN2';
+  const setuju = tombol(c.status === 'HRD' ? 'Konfirmasi Mengetahui' : c.status === 'PENGGANTI' ? 'Bersedia' : 'Setuju');
+  const kirim = (b, keputusan, extra) => proses(b, 'cuti_proses',
+    Object.assign({ id: c.id, keputusan: keputusan, catatan: catatan.value }, extra), true);
+  setuju.onclick = () => kirim(setuju, 'setuju');
+  k.append(catatan, setuju);
+  if (atasan) {
+    const mulai = el('input', undefined, { type: 'date', value: c.mulai });
+    const selesai = el('input', undefined, { type: 'date', value: c.selesai });
+    const kotak = el('div', undefined, { hidden: true, className: 'dua' });
+    kotak.append(mulai, selesai);
+    const simpan = tombol('Simpan Perubahan & Setujui');
+    simpan.hidden = true;
+    simpan.onclick = () => kirim(simpan, 'ubah', { mulai: mulai.value, selesai: selesai.value });
+    const ubah = tombol('Ubah Tanggal', 'garis');
+    ubah.onclick = () => { kotak.hidden = simpan.hidden = !kotak.hidden; };
+    k.append(ubah, kotak, simpan);
+  }
+  if (c.status !== 'HRD') {
+    const tolak = tombol('Tolak', 'merah');
+    tolak.onclick = () => catatan.value.trim() ? kirim(tolak, 'tolak') : beri('Isi alasan penolakan di kolom catatan.');
+    k.append(tolak);
+  }
+  return k;
+}
+
+async function muat() {
+  const h = await api('cuti_info');
+  if (!h.ok) return beri(h.pesan, 30000);
+  $('bagianTugas').hidden = !h.tugas.length;
+  $('tugas').replaceChildren(...h.tugas.map(tugas));
+  $('bagianPemohon').hidden = !h.boleh;
+  if (!h.boleh) {
+    if (!h.tugas.length) beri('Tidak ada pengajuan yang menunggu Anda.');
+    return;
+  }
+  const s = h.saldo, d = s.dayOff, depan = h.saldoDepan;
+  $('saldo').replaceChildren(...[['Sisa cuti ' + s.tahun, s.sisa], ['Terpakai', s.terpakai]]
+    .concat(d ? [['Sisa Day Off', d.sisa]] : []).map(([label, n]) => { const x = el('div', label); x.append(el('b', n)); return x; }));
+  $('ketSaldo').textContent = 'Jatah ' + s.jatah + ' + bawaan ' + s.bawaan + ' hari. Perkiraan saldo ' + depan.tahun + ': ' + depan.sisa + ' hari.' +
+    (d ? ' Day Off periode ' + tgl(d.awal) + ' – ' + tgl(d.akhir) + '.' : '');
+  if (!$('jenis').options.length) {
+    $('jenis').replaceChildren(...h.jenis.map(j => el('option', j.nama + (j.maks ? ' (maks. ' + j.maks + ' hari)' : ''), { value: j.kode })));
+    $('pengganti').replaceChildren(el('option', 'Tanpa pengganti', { value: '' }),
+      ...h.rekan.map(r => el('option', r.nama, { value: r.nik })));
+  }
+  $('milik').replaceChildren(...h.milik.map(c => {
+    const k = kartu(c);
+    if (['PENGGANTI', 'ATASAN1', 'ATASAN2'].includes(c.status)) {
+      const b = el('button', 'Batalkan', { type: 'button', className: 'merah' });
+      b.onclick = () => proses(b, 'cuti_batal', { id: c.id }, true);
+      k.append(b);
+    }
+    return k;
+  }));
+  if (!h.milik.length) $('milik').textContent = 'Belum ada pengajuan.';
+}
+
+let urutan = 0;
+async function hitung() {
+  const n = ++urutan;
+  $('hitung').textContent = '';
+  if (!$('mulai').value || !$('selesai').value) return;
+  $('hitung').textContent = 'Menghitung...';
+  const h = await api('cuti_hitung', { jenis: $('jenis').value, mulai: $('mulai').value, selesai: $('selesai').value });
+  if (n === urutan) $('hitung').textContent = h.ok ? 'Jumlah: ' + h.hari + ' hari' : h.pesan;
+}
+$('jenis').onchange = $('mulai').onchange = $('selesai').onchange = hitung;
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  $('kirim').disabled = true;
+  const h = await api('cuti_ajukan', { jenis: $('jenis').value, mulai: $('mulai').value, selesai: $('selesai').value,
+    alasan: $('alasan').value, pengganti: $('pengganti').value });
+  $('kirim').disabled = false;
+  if (!h.ok) return beri(h.pesan);
+  e.target.reset();
+  $('hitung').textContent = '';
+  beri('Pengajuan terkirim.');
+  muat();
+};
+
+if (!token()) location.href = './';
+else { beri('Memuat...'); muat().then(() => { if ($('pesan').textContent === 'Memuat...') beri(''); }); }
+</script>
+</body>
+</html>
