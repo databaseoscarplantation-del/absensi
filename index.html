@@ -147,7 +147,7 @@
     <div class="isi">
       <button id="btnSandi" class="utama">Ganti Password</button>
       <button id="btnAdmin" class="utama" hidden>Panel Admin</button>
-      <button id="btnKeluar" class="garis">Signout</button>
+      <button id="btnKeluar" class="garis">Logout</button>
     </div>
   </section>
 
@@ -183,6 +183,8 @@
     <h2 id="popupJudul"></h2>
     <p id="popupIsi"></p>
     <button id="popupTutup" class="utama">OK</button>
+    <button id="popupYa" class="utama" hidden>Ya, Logout</button>
+    <button id="popupBatal" class="garis" hidden>Batal</button>
   </div>
 </div>
 
@@ -269,6 +271,8 @@ function popup(jenisPopup, judul, isi) {
   $('popupIkon').style.background = warna;
   $('popupJudul').textContent = judul;
   $('popupIsi').textContent = isi;
+  $('popupYa').hidden = $('popupBatal').hidden = true;
+  $('popupTutup').hidden = false;
   $('popup').hidden = false;
   $('popupTutup').focus();
 }
@@ -462,7 +466,14 @@ $('btnFoto').onclick = async () => {
   else if (!h.keluar) popup('gagal', 'Absen Gagal', h.pesan);
 };
 
-$('btnKeluar').onclick = keluar;
+$('btnKeluar').onclick = () => {
+  popup('info', 'Logout', 'Apakah Anda yakin ingin Logout?');
+  $('popupTutup').hidden = true;
+  $('popupYa').hidden = $('popupBatal').hidden = false;
+  $('popupBatal').focus();
+};
+$('popupYa').onclick = keluar;
+$('popupBatal').onclick = () => $('popup').hidden = true;
 $('navAbsen').onclick = () => { buka('absensi'); segarkan(); };
 $('navKlaim').onclick = () => { matikanKamera(); buka('klaim'); };
 $('navAkun').onclick = () => { matikanKamera(); buka('akun'); };

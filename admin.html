@@ -55,7 +55,7 @@
 </form>
 
 <div id="panel" hidden>
-  <header><img src="logo.png" alt=""><b id="siapa"></b><a href="./">Kembali ke aplikasi</a><button id="btnKeluar">Keluar</button></header>
+  <header><img src="logo.png" alt=""><b id="siapa"></b><a href="./">Kembali ke aplikasi</a><button id="btnKeluar">Logout</button></header>
   <nav id="menu">
     <button data-tab="hariIni">Hari Ini</button>
     <button data-tab="jadwal">Jadwal WFA</button>
@@ -596,7 +596,7 @@ $('login').onsubmit = async e => {
   mulai();
 };
 $('menu').onclick = e => { if (e.target.dataset.tab) buka(e.target.dataset.tab); };
-$('btnKeluar').onclick = keluar;
+$('btnKeluar').onclick = async () => { if (await tanya('Apakah Anda yakin ingin Logout?')) keluar(); };
 $('segarkan').onclick = muatHariIni;
 $('tahun').onchange = muatJadwal;
 $('tampilkan').onclick = muatRekap;
