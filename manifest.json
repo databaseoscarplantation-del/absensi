@@ -1,6 +1,6 @@
 {
-  "name": "WFA Online Attendance",
-  "short_name": "WFA Attendance",
+  "name": "HRIS Oscar",
+  "short_name": "HRIS Oscar",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#ffffff",
