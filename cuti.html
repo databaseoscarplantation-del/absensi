@@ -46,32 +46,58 @@
   .data dt{color:#4b5563}.data dd{margin:0;text-align:right;font-weight:600}
   .kembali{color:#fff;margin-right:12px;padding:0}
   nav button{width:auto;margin:0;padding:0;border:0;background:none;color:#fff;font-weight:400;border-radius:0;flex:1;min-width:0}
+  .kalender{display:grid;grid-template-columns:repeat(7,1fr);row-gap:3px;text-align:center;border:1px solid #d1d5db;border-radius:14px;padding:8px;margin:5px 0}
+  .kalender button{width:auto;margin:0;padding:9px 0;border:0;border-radius:0;background:none;color:#1f2937;font-weight:400}
+  .kalender small{color:#6b7280;padding:4px 0}
+  .kalender strong{grid-column:2/7;align-self:center}
+  .kalender button.minggu{color:#dc2626}
+  .kalender button.rentang{background:#dcfce7}
+  .kalender button.ujung{background:#15803d;color:#fff;font-weight:700;border-radius:10px}
+  .kalender button:disabled{opacity:.3}
+  .pengganti{display:flex;gap:8px;align-items:center}
+  .pengganti button{width:auto}
+  #memuat{position:fixed;inset:0;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;max-width:430px;margin:auto;background:#fff;padding:24px;text-align:center}
+  #memuat img{width:90px;height:90px;object-fit:contain}
+  .putar{width:42px;height:42px;margin:22px;border:4px solid #dcfce7;border-top-color:#15803d;border-radius:50%;animation:putar .8s linear infinite}
+  @keyframes putar{to{transform:rotate(360deg)}}
+  .pil{display:block;width:100%;max-width:240px;margin:14px auto;padding:14px;border-radius:30px}
+  #kembali{width:auto;margin:0;padding:0;border:0;background:none;color:#fff;font-size:1.3rem;line-height:1}
 </style>
 </head>
 <body>
+<div id="memuat">
+  <img src="logo.png" alt="">
+  <div class="putar" id="putar"></div>
+  <p id="teksMemuat" role="status">Memuat...</p>
+  <button type="button" id="btnUlang" class="pil" hidden>Coba Lagi</button>
+  <a href="./" id="keHome" hidden>Kembali ke Home</a>
+</div>
 <main>
-  <div class="bar">Cuti Online</div>
+  <div class="bar"><button type="button" id="kembali" aria-label="Kembali" hidden>&#8592;</button><span id="judul">Cuti Online</span></div>
   <div class="isi">
     <div id="bagianTugas" hidden><h3>Menunggu tindakan Anda</h3><div id="tugas"></div></div>
 
     <div id="bagianPemohon" hidden>
       <div class="angka" id="saldo"></div>
-      <p id="ketSaldo" style="font-size:.82rem;color:#4b5563"></p>
-      <h3>Ajukan cuti</h3>
-      <form id="form">
+      <div id="tombolMenu">
+        <button type="button" id="keAjukan" class="pil">Ajukan Cuti</button>
+        <button type="button" id="keRiwayat" class="pil">Riwayat / Pengajuan Saya</button>
+      </div>
+      <form id="form" hidden>
+        <p id="ketBisa" style="font-size:.85rem;color:#b45309"></p>
         <label>Jenis<select id="jenis"></select></label>
         <label id="kotakKhusus" hidden>Pilih Cuti Khusus<select id="khusus"></select></label>
-        <div class="dua">
-          <label>Mulai<input type="date" id="mulai" required></label>
-          <label>Selesai<input type="date" id="selesai" required></label>
-        </div>
+        <label>Tanggal cuti</label>
+        <div id="kalender"></div>
+        <p id="terpilih" style="margin:4px 0;font-size:.9rem"></p>
         <p id="hitung" role="status" style="font-weight:600"></p>
-        <label>Alasan<textarea id="alasan" rows="2" maxlength="300" required></textarea></label>
-        <label>Karyawan pengganti (opsional)<select id="pengganti"></select></label>
+        <label><span id="labelAlasan">Alasan</span><textarea id="alasan" rows="2" maxlength="300" required></textarea></label>
+        <label>Karyawan pengganti (opsional)</label>
+        <div id="daftarPengganti"></div>
+        <button type="button" id="tambahPengganti" class="garis" hidden>+ Tambah Karyawan</button>
         <button id="kirim">Kirim Pengajuan</button>
       </form>
-      <h3>Pengajuan saya</h3>
-      <div id="milik"></div>
+      <div id="milik" hidden></div>
     </div>
   </div>
 </main>
@@ -118,6 +144,48 @@ function el(tag, isi, atribut) {
   return Object.assign(e, atribut);
 }
 const tgl = t => t.split('-').reverse().join('/');
+const iso = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+
+/* Kalender rentang: ketuk pertama = mulai, ketuk kedua = selesai (tanggal sama = 1 hari). */
+function kalender(wadah, opsi) {
+  let mulai = opsi.mulai || '', selesai = opsi.selesai || '', min = opsi.min;
+  let bulan = new Date((mulai || min) + 'T00:00');
+  const kotak = el('div', undefined, { className: 'kalender' });
+  wadah.replaceChildren(kotak);
+  function pilih(t) {
+    if (!mulai || selesai || t < mulai) { mulai = t; selesai = ''; }
+    else selesai = t;
+    gambar();
+    opsi.ubah(mulai, selesai);
+  }
+  function gambar() {
+    const y = bulan.getFullYear(), m = bulan.getMonth();
+    const geser = (teks, n, label) => el('button', teks, { type: 'button', ariaLabel: label,
+      onclick: () => { bulan = new Date(y, m + n, 1); gambar(); } });
+    kotak.replaceChildren(geser('‹', -1, 'Bulan sebelumnya'),
+      el('strong', bulan.toLocaleDateString('id-ID', { month: 'long', year: 'numeric' })), geser('›', 1, 'Bulan berikutnya'),
+      ...['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min'].map(n => el('small', n)));
+    for (let i = (new Date(y, m, 1).getDay() + 6) % 7; i > 0; i--) kotak.append(el('span'));
+    for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) {
+      const hari = new Date(y, m, d), t = iso(hari);
+      const kelas = t === mulai || t === selesai ? 'ujung' : selesai && t > mulai && t < selesai ? 'rentang'
+        : hari.getDay() === 0 ? 'minggu' : '';
+      kotak.append(el('button', d, { type: 'button', className: kelas, disabled: t < min, onclick: () => pilih(t) }));
+    }
+  }
+  gambar();
+  return {
+    nilai: () => ({ mulai: mulai, selesai: selesai }),
+    batas(baru) {
+      min = baru;
+      if (mulai && mulai < min) mulai = selesai = '';
+      gambar();
+    },
+    kosongkan() { mulai = selesai = ''; gambar(); }
+  };
+}
+const ketRentang = (a, b) => !a ? 'Ketuk tanggal mulai.' : !b ? 'Mulai ' + tgl(a) + '. Ketuk tanggal selesai.'
+  : 'Dipilih: ' + tgl(a) + ' s.d. ' + tgl(b);
 
 function kartu(c) {
   const k = el('div', undefined, { className: 'kartu' });
@@ -157,13 +225,19 @@ function tugas(c) {
   setuju.onclick = () => kirim(setuju, 'setuju');
   k.append(catatan, setuju);
   if (atasan) {
-    const mulai = el('input', undefined, { type: 'date', value: c.mulai });
-    const selesai = el('input', undefined, { type: 'date', value: c.selesai });
-    const kotak = el('div', undefined, { hidden: true, className: 'dua' });
-    kotak.append(mulai, selesai);
+    const kotak = el('div', undefined, { hidden: true });
+    const tempat = el('div'), ket = el('p', ketRentang(c.mulai, c.selesai));
+    const hariIni = iso(new Date());
+    const pilihan = kalender(tempat, { mulai: c.mulai, selesai: c.selesai, min: c.mulai < hariIni ? c.mulai : hariIni,
+      ubah: (a, b) => ket.textContent = ketRentang(a, b) });
+    kotak.append(tempat, ket);
     const simpan = tombol('Simpan Perubahan & Setujui');
     simpan.hidden = true;
-    simpan.onclick = () => kirim(simpan, 'ubah', { mulai: mulai.value, selesai: selesai.value });
+    simpan.onclick = () => {
+      const n = pilihan.nilai();
+      if (!n.selesai) return beri('Pilih tanggal selesai dulu.');
+      kirim(simpan, 'ubah', n);
+    };
     const ubah = tombol('Ubah Tanggal', 'garis');
     ubah.onclick = () => { kotak.hidden = simpan.hidden = !kotak.hidden; };
     k.append(ubah, kotak, simpan);
@@ -176,11 +250,33 @@ function tugas(c) {
   return k;
 }
 
+let bolehAjukan = false;
+function buka(layar) {
+  const menu = layar === 'menu';
+  $('saldo').hidden = $('tombolMenu').hidden = !menu;
+  $('bagianTugas').hidden = !menu || !$('tugas').children.length;
+  $('form').hidden = layar !== 'ajukan';
+  $('milik').hidden = layar !== 'riwayat';
+  $('kembali').hidden = menu;
+  $('judul').textContent = { menu: 'Cuti Online', ajukan: 'Ajukan Cuti', riwayat: 'Riwayat / Pengajuan Saya' }[layar];
+  window.scrollTo(0, 0);
+}
+$('kembali').onclick = () => buka('menu');
+$('keAjukan').onclick = () => buka('ajukan');
+$('keRiwayat').onclick = () => buka('riwayat');
+
 async function muat() {
   const h = await api('cuti_info');
-  if (!h.ok) return beri(h.pesan, 30000);
-  $('bagianTugas').hidden = !h.tugas.length;
+  if (!h.ok) {
+    if ($('memuat').hidden) return beri(h.pesan, 30000);
+    $('putar').hidden = true;
+    $('teksMemuat').textContent = h.pesan;
+    $('btnUlang').hidden = $('keHome').hidden = false;
+    return;
+  }
+  $('memuat').hidden = true;
   $('tugas').replaceChildren(...h.tugas.map(tugas));
+  $('bagianTugas').hidden = !h.tugas.length || !$('kembali').hidden;
   $('bagianPemohon').hidden = !h.boleh;
   $('navAbsen').hidden = !h.ikutWfa;
   $('navKlaim').hidden = !h.boleh;
@@ -189,18 +285,19 @@ async function muat() {
     if (!h.tugas.length) beri('Tidak ada pengajuan yang menunggu Anda.');
     return;
   }
-  const s = h.saldo, d = s.dayOff, depan = h.saldoDepan;
-  $('saldo').replaceChildren(...[['Sisa cuti ' + s.tahun, s.sisa], ['Terpakai', s.terpakai]]
+  const s = h.saldo, d = s.dayOff;
+  $('saldo').replaceChildren(...[['Sisa cuti ' + s.tahun, s.sisa], ['Menunggu', s.menunggu], ['Terpakai', s.terpakai]]
     .concat(d ? [['Sisa Day Off', d.sisa]] : []).map(([label, n]) => { const x = el('div', label); x.append(el('b', n)); return x; }));
-  $('ketSaldo').textContent = 'Jatah ' + s.jatah + ' + bawaan ' + s.bawaan + ' hari. Perkiraan saldo ' + depan.tahun + ': ' + depan.sisa + ' hari.' +
-    (d ? ' Day Off periode ' + tgl(d.awal) + ' – ' + tgl(d.akhir) + '.' : '');
+  $('ketBisa').textContent = [s.menunggu ? 'Cuti Tahunan yang masih bisa diajukan: ' + s.bisa + ' hari.' : '',
+    d && d.menunggu ? 'Day Off yang masih bisa diajukan: ' + d.bisa + ' hari.' : ''].filter(Boolean).join(' ');
   if (!$('jenis').options.length) {
     const opsi = j => el('option', j.nama + (j.maks ? ' (maks. ' + j.maks + ' hari)' : ''), { value: j.kode });
     const khusus = h.jenis.filter(j => j.maks);
     $('jenis').replaceChildren(...h.jenis.filter(j => !j.maks).map(opsi), el('option', 'Cuti Khusus', { value: 'KHUSUS' }));
     $('khusus').replaceChildren(...khusus.map(opsi));
-    $('pengganti').replaceChildren(el('option', 'Tanpa pengganti', { value: '' }),
-      ...h.rekan.map(r => el('option', r.nama, { value: r.nik })));
+    rekan = h.rekan;
+    $('daftarPengganti').replaceChildren();
+    tambahPengganti();
   }
   $('milik').replaceChildren(...h.milik.map(c => {
     const k = kartu(c);
@@ -214,22 +311,54 @@ async function muat() {
   if (!h.milik.length) $('milik').textContent = 'Belum ada pengajuan.';
 }
 
-let urutan = 0;
+let urutan = 0, rekan = [];
+const geserHari = n => { const d = new Date(); d.setDate(d.getDate() + n); return iso(d); };
+// cuti khusus boleh disusulkan sampai 7 hari
+const batasAwal = () => geserHari($('jenis').value === 'KHUSUS' ? -7 : 0);
+const utama = kalender($('kalender'), { min: iso(new Date()), ubah: (a, b) => { $('terpilih').textContent = ketRentang(a, b); hitung(); } });
+$('terpilih').textContent = ketRentang('', '');
+
+const pilihanPengganti = () => [...$('daftarPengganti').querySelectorAll('select')];
+function aturPengganti() {
+  const dipilih = pilihanPengganti().map(s => s.value);
+  pilihanPengganti().forEach(s => [...s.options].forEach(o => o.disabled = o.value !== '' && o.value !== s.value && dipilih.includes(o.value)));
+  $('tambahPengganti').hidden = !dipilih.length || dipilih.includes('') || dipilih.length >= Math.min(5, rekan.length);
+}
+function tambahPengganti() {
+  const baris = el('div', undefined, { className: 'pengganti' });
+  const pertama = !pilihanPengganti().length;
+  const s = el('select', undefined, { ariaLabel: 'Karyawan pengganti', onchange: aturPengganti });
+  s.append(el('option', pertama ? 'Tanpa pengganti' : 'Pilih karyawan', { value: '' }),
+    ...rekan.map(r => el('option', r.nama, { value: r.nik })));
+  baris.append(s);
+  if (!pertama) baris.append(el('button', '✕', { type: 'button', className: 'merah', ariaLabel: 'Hapus pengganti',
+    onclick: () => { baris.remove(); aturPengganti(); } }));
+  $('daftarPengganti').append(baris);
+  aturPengganti();
+}
+$('tambahPengganti').onclick = tambahPengganti;
 const kodeJenis = () => $('jenis').value === 'KHUSUS' ? $('khusus').value : $('jenis').value;
 function gantiJenis() {
-  $('kotakKhusus').hidden = $('jenis').value !== 'KHUSUS';
+  const khusus = $('jenis').value === 'KHUSUS';
+  $('kotakKhusus').hidden = !khusus;
+  $('alasan').required = !khusus;
+  $('labelAlasan').textContent = khusus ? 'Alasan (opsional)' : 'Alasan';
+  utama.batas(batasAwal());
+  const n = utama.nilai();
+  $('terpilih').textContent = ketRentang(n.mulai, n.selesai);
   hitung();
 }
 async function hitung() {
   const n = ++urutan;
   $('hitung').textContent = '';
-  if (!$('mulai').value || !$('selesai').value) return;
+  const t = utama.nilai();
+  if (!t.selesai) return;
   $('hitung').textContent = 'Menghitung...';
-  const h = await api('cuti_hitung', { jenis: kodeJenis(), mulai: $('mulai').value, selesai: $('selesai').value });
+  const h = await api('cuti_hitung', { jenis: kodeJenis(), mulai: t.mulai, selesai: t.selesai });
   if (n === urutan) $('hitung').textContent = h.ok ? 'Jumlah: ' + h.hari + ' hari' : h.pesan;
 }
 $('jenis').onchange = gantiJenis;
-$('khusus').onchange = $('mulai').onchange = $('selesai').onchange = hitung;
+$('khusus').onchange = hitung;
 $('navHome').onclick = () => location.href = './#beranda';
 $('navAbsen').onclick = () => location.href = './#absensi';
 $('navKlaim').onclick = () => location.href = './#klaim';
@@ -237,20 +366,32 @@ $('navAkun').onclick = () => location.href = './#akun';
 $('navCuti').classList.add('aktif');
 $('form').onsubmit = async e => {
   e.preventDefault();
+  const t = utama.nilai();
+  if (!t.selesai) return beri('Pilih tanggal mulai dan selesai di kalender.');
   $('kirim').disabled = true;
-  const h = await api('cuti_ajukan', { jenis: kodeJenis(), mulai: $('mulai').value, selesai: $('selesai').value,
-    alasan: $('alasan').value, pengganti: $('pengganti').value });
+  const h = await api('cuti_ajukan', { jenis: kodeJenis(), mulai: t.mulai, selesai: t.selesai,
+    alasan: $('alasan').value, pengganti: pilihanPengganti().map(s => s.value).filter(Boolean) });
   $('kirim').disabled = false;
   if (!h.ok) return beri(h.pesan);
   e.target.reset();
+  utama.kosongkan();
+  $('daftarPengganti').replaceChildren();
+  tambahPengganti();
   gantiJenis();
   $('hitung').textContent = '';
   beri('Pengajuan terkirim.');
+  buka('riwayat');
   muat();
 };
 
 if (!token()) location.href = './';
-else { beri('Memuat...'); muat().then(() => { if ($('pesan').textContent === 'Memuat...') beri(''); }); }
+else muat();
+$('btnUlang').onclick = () => {
+  $('putar').hidden = false;
+  $('teksMemuat').textContent = 'Memuat...';
+  $('btnUlang').hidden = $('keHome').hidden = true;
+  muat();
+};
 </script>
 </body>
 </html>

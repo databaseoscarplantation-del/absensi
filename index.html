@@ -73,6 +73,9 @@
   .data dt{color:#4b5563}.data dd{margin:0;text-align:right;font-weight:600}
   .kembali{color:#fff;margin-right:12px;padding:0}
   nav button{flex:1;min-width:0}
+  #akun .isi{display:flex;flex-direction:column;justify-content:center;min-height:calc(100vh - 170px);min-height:calc(100dvh - 170px)}
+  #akun .isi button{margin:8px auto}
+  .jam small{display:block;font-size:.75rem;color:#b45309}
 </style>
 </head>
 <body>
@@ -347,8 +350,13 @@ function gambarHome(h) {
   const tgl = t => t.split('-').reverse().join('/');
   $('btnTugas').hidden = !h.tugas;
   $('btnTugas').textContent = h.tugas + ' pengajuan menunggu tindakan Anda';
-  const s = h.saldo, kartu = s ? [['Sisa cuti ' + s.tahun, s.sisa]].concat(s.dayOff ? [['Sisa Day Off', s.dayOff.sisa]] : []) : [];
-  $('saldo').replaceChildren(...kartu.map(([label, n]) => { const d = buat('div', label); d.append(buat('b', n)); return d; }));
+  const s = h.saldo, kartu = s ? [['Sisa cuti ' + s.tahun, s.sisa, s.menunggu]].concat(s.dayOff ? [['Sisa Day Off', s.dayOff.sisa, s.dayOff.menunggu]] : []) : [];
+  $('saldo').replaceChildren(...kartu.map(([label, n, tunggu]) => {
+    const d = buat('div', label);
+    d.append(buat('b', n));
+    if (tunggu) d.append(buat('small', tunggu + ' hari menunggu'));
+    return d;
+  }));
   $('identitas').replaceChildren(...[['Jabatan', h.jabatan], ['Departemen', h.dept], ['Lokasi', h.lokasi],
     ['Tanggal bergabung', h.masuk ? tgl(h.masuk) : '']].map(([label, isi]) => {
     const d = document.createElement('div');

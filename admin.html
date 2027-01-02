@@ -489,8 +489,8 @@ function isiTabelCuti() {
   const cari = $('cariCuti').value.toLowerCase(), saldo = $('isiCuti').value === 'saldo';
   const data = cuti[$('isiCuti').value].filter(d => (d.nik + ' ' + d.nama).toLowerCase().includes(cari));
   return saldo
-    ? { judul: ['NIK', 'Nama', 'Jatah ' + cuti.tahun, 'Bawaan', 'Terpakai', 'Sisa', 'Sisa Day Off', 'Hari Dinas Libur'],
-        baris: data.map(d => [d.nik, d.nama, d.jatah, d.bawaan, d.terpakai, d.sisa, d.dayOff, d.dinas]) }
+    ? { judul: ['NIK', 'Nama', 'Jatah ' + cuti.tahun, 'Bawaan', 'Terpakai', 'Menunggu', 'Sisa', 'Sisa Day Off', 'Hari Dinas Libur'],
+        baris: data.map(d => [d.nik, d.nama, d.jatah, d.bawaan, d.terpakai, d.menunggu, d.sisa, d.dayOff, d.dinas]) }
     : { judul: ['NIK', 'Nama', 'Jenis', 'Mulai', 'Selesai', 'Hari', 'Pengganti', 'Status', 'Riwayat'],
         baris: data.map(d => [d.nik, d.nama, d.jenis, tgl(d.mulai), tgl(d.selesai), d.hari, d.pengganti, d.status, d.riwayat]) };
 }
