@@ -41,6 +41,11 @@
   dialog::backdrop{background:#0f2e1c99}
   dialog label{margin-bottom:10px}
   dialog img{max-width:100%;border-radius:12px}
+  #bar{display:flex;align-items:center;gap:14px;padding:calc(18px + env(safe-area-inset-top)) 20px 18px;background:#15803d;color:#fff}
+  #bar a{color:#fff;text-decoration:none;font-size:1.3rem;line-height:1}
+  #formDinas{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr))}
+  #formDinas label{min-width:0}
+  #formDinas select,#formDinas input{width:100%;min-width:0}
   #status{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#14532d;color:#fff;padding:10px 18px;border-radius:30px;max-width:92vw}
 </style>
 </head>
@@ -55,17 +60,13 @@
 </form>
 
 <div id="panel" hidden>
+  <div id="bar" hidden><a href="./#absensi" aria-label="Kembali">&#8592;</a><b id="judulBar"></b></div>
   <header><img src="logo.png" alt=""><b id="siapa"></b><a href="./">Kembali ke aplikasi</a><button id="btnKeluar">Logout</button></header>
   <nav id="menu">
-    <button data-tab="hariIni">Hari Ini</button>
-    <button data-tab="jadwal">Jadwal WFA</button>
-    <button data-tab="rekap">Rekap</button>
-    <button data-tab="izin">Izin / Sakit / Cuti</button>
     <button data-tab="karyawan">Karyawan</button>
     <button data-tab="cuti">Cuti</button>
-    <button data-tab="data">Email & Sisa Cuti</button>
-    <button data-tab="dinas">Dinas Libur</button>
     <button data-tab="libur">Libur Nasional</button>
+    <button data-tab="dinas">Dinas Libur</button>
     <button data-tab="persetujuan" id="tabSetuju">Persetujuan</button>
     <button data-tab="log">Log</button>
   </nav>
@@ -96,19 +97,6 @@
       <div class="gulir"><table id="tRekap"></table></div>
     </section>
 
-    <section id="izin">
-      <form id="formIzin" class="kartu baris">
-        <label>Karyawan<select id="izinNik" required></select></label>
-        <label>Jenis<select id="izinJenis"><option>Izin</option><option>Sakit</option><option>Cuti</option></select></label>
-        <label>Dari<input type="date" id="izinDari" required></label>
-        <label>Sampai<input type="date" id="izinSampai"></label>
-        <label style="flex:1">Keterangan<input id="izinKet" maxlength="200"></label>
-        <button class="utama">Simpan</button>
-      </form>
-      <div class="baris"><label>Bulan<input type="month" id="izinBulan"></label></div>
-      <div class="gulir"><table id="tIzin"></table></div>
-    </section>
-
     <section id="karyawan">
       <div class="baris"><label style="flex:1">Cari nama / NIK<input id="cariKaryawan"></label><button class="utama" id="tambah">+ Tambah karyawan</button></div>
       <div class="gulir"><table id="tKaryawan"></table></div>
@@ -119,12 +107,6 @@
         <label style="flex:1">Cari nama / NIK<input id="cariCuti"></label><button id="unduhCuti">Unduh Excel</button></div>
       <p>Konfirmasi HRD dilakukan dari menu Cuti di aplikasi.</p>
       <div class="gulir"><table id="tCuti"></table></div>
-    </section>
-
-    <section id="data">
-      <p id="ketData"></p>
-      <div class="baris"><button class="utama" id="simpanData">Simpan perubahan</button></div>
-      <div class="gulir"><table id="tData"></table></div>
     </section>
 
     <section id="dinas">
@@ -177,6 +159,7 @@
     <label>Anak<select id="fAnak"><option value="">-</option><option>ADA</option><option>TIDAK</option></select></label>
     <label>Jenis akun<select id="fAbsensi"><option value="1">Karyawan (absen dan cuti)</option><option value="">Direksi (approval saja)</option></select></label>
     <label>Role<select id="fRole"><option value="KARYAWAN">Karyawan</option><option value="HRD">HRD</option><option value="KEPALA_HRD">Kepala Dept. HRD</option><option value="ADMIN">Admin IT</option></select></label>
+    <label><span id="labelSisa">Sisa Cuti Tahun Lalu</span><input id="fSisa" type="number" min="0" max="99" step="1"></label>
     <label>Status<select id="fAktif"><option value="1">Aktif</option><option value="">Nonaktif</option></select></label>
     <label><span id="labelPassword"></span><input id="fPassword" type="password" minlength="8" autocomplete="new-password"></label>
     <label>Foto profil<input id="fFoto" type="file" accept="image/*"></label>
@@ -199,7 +182,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const PESAN_TUNGGU = 'Terkirim. Menunggu persetujuan Kepala Dept. HRD.';
-let saya = null, rekap = null, karyawan = [], fotoBaru = null, edit = null, timer;
+let tahunLalu = '', saya = null, rekap = null, karyawan = [], fotoBaru = null, edit = null, timer;
 
 function token() {
   try { return localStorage.getItem('token') || sessionStorage.getItem('token'); } catch (e) { return window.t; }
@@ -371,26 +354,12 @@ function unduh(jenis) {
   }
 }
 
-/* ---------- Izin ---------- */
-async function muatIzin() {
-  const h = await api('adm_izin', { bulan: $('izinBulan').value });
-  if (!h.ok) return;
-  const pilihan = $('izinNik').value;
-  $('izinNik').replaceChildren(el('option', 'Pilih karyawan', { value: '' }),
-    ...h.karyawan.map(k => el('option', k.nama + ' (' + k.nik + ')', { value: k.nik })));
-  $('izinNik').value = pilihan;
-  tabel('tIzin', ['Tanggal', 'Nama', 'Jenis', 'Keterangan', 'Diinput oleh', ''], h.data.map(d =>
-    [tgl(d.tanggal), d.nama + ' (' + d.nik + ')', d.jenis, d.keterangan, d.oleh, tombol('Hapus', async () => {
-      if (!await tanya('Hapus ' + d.jenis + ' ' + d.nama + ' tanggal ' + tgl(d.tanggal) + '?')) return;
-      if ((await api('adm_izinHapus', { nik: d.nik, tanggal: d.tanggal })).ok) muatIzin();
-    })]));
-}
-
 /* ---------- Karyawan ---------- */
 async function muatKaryawan() {
   const h = await api('adm_karyawan');
   if (!h.ok) return;
   karyawan = h.data;
+  tahunLalu = h.tahunLalu;
   gambarKaryawan();
 }
 function gambarKaryawan() {
@@ -422,6 +391,8 @@ async function bukaForm(k) {
   $('fAnak').value = k ? k.anak : '';
   $('fRole').value = k ? k.role : 'KARYAWAN';
   $('fRole').disabled = saya.role !== 'ADMIN' || (k && k.nik === saya.nik);
+  $('labelSisa').textContent = 'Sisa Cuti Tahun Lalu' + (tahunLalu ? ' (' + tahunLalu + ')' : '');
+  $('fSisa').value = k && k.sisaLalu !== undefined ? k.sisaLalu : '';
   $('fAktif').value = !k || k.aktif ? '1' : '';
   $('fAktif').disabled = !!(k && k.nik === saya.nik);
   $('labelPassword').textContent = k ? 'Password baru (kosongkan jika tidak diubah)' : 'Password awal (min. 8 karakter)';
@@ -458,6 +429,7 @@ $('formKaryawan').onsubmit = async e => {
     jabatan: $('fJabatan').value, dept: $('fDept').value, lokasi: $('fLokasi').value, masuk: $('fMasuk').value,
     atasan1: $('fAtasan1').value.trim(), atasan2: $('fAtasan2').value.trim(), absensi: !!$('fAbsensi').value,
     gender: $('fGender').value, nikah: $('fNikah').value, anak: $('fAnak').value };
+  if (tahunLalu) data.sisaLalu = $('fSisa').value;
   let h = await api('adm_simpan', data);
   if (h.ok) {
     if (h.token) simpanToken(h.token);
@@ -500,23 +472,6 @@ function gambarCuti() {
   tabel('tCuti', d.judul, d.baris);
 }
 
-/* ---------- Email & sisa cuti ---------- */
-async function muatData() {
-  const h = await api('adm_data');
-  if (!h.ok) return;
-  $('ketData').textContent = 'Isi email dan sisa cuti tahunan ' + h.tahun + '. Hanya baris yang diubah yang disimpan.';
-  dataAwal = h.data.map(d => Object.assign({}, d,
-    { iEmail: el('input', undefined, { type: 'email', value: d.email }), iSisa: el('input', undefined, { type: 'number', min: 0, max: 30, value: d.sisa }) }));
-  tabel('tData', ['NIK', 'Nama', 'Email', 'Sisa cuti ' + h.tahun], dataAwal.map(d => [d.nik, d.nama, d.iEmail, d.iSisa]));
-}
-async function simpanData() {
-  const rows = dataAwal.filter(d => d.iEmail.value.trim() !== d.email || d.iSisa.value !== String(d.sisa))
-    .map(d => ({ nik: d.nik, email: d.iEmail.value.trim(), sisa: d.iSisa.value }));
-  if (!rows.length) return beri('Belum ada perubahan.');
-  const h = await api('adm_dataSimpan', { rows: rows });
-  if (h.ok) { await muatData(); beri(h.menunggu ? PESAN_TUNGGU : 'Tersimpan.'); }
-}
-
 /* ---------- Dinas & libur ---------- */
 async function muatDinas() {
   const h = await api('adm_dinas');
@@ -556,10 +511,15 @@ async function muatSetuju() {
 }
 
 /* ---------- Navigasi & login ---------- */
-const muat = { hariIni: muatHariIni, jadwal: muatJadwal, rekap: muatRekap, izin: muatIzin, karyawan: muatKaryawan, log: muatLog,
-  cuti: muatCuti, data: muatData, dinas: muatDinas, libur: muatLibur, persetujuan: muatSetuju };
+const muat = { hariIni: muatHariIni, jadwal: muatJadwal, rekap: muatRekap, karyawan: muatKaryawan, log: muatLog,
+  cuti: muatCuti, dinas: muatDinas, libur: muatLibur, persetujuan: muatSetuju };
 function buka(tab) {
-  if (!muat[tab]) tab = 'hariIni';
+  if (!muat[tab] || (tab === 'persetujuan' && saya.role === 'HRD')) tab = 'karyawan';
+  // tiga halaman ini dibuka dari menu Absensi, jadi tampil tanpa tab panel
+  const judul = { hariIni: 'Cek Absensi WFA', jadwal: 'Input Jadwal WFA', rekap: 'Rekap' }[tab];
+  $('bar').hidden = !judul;
+  $('judulBar').textContent = judul || '';
+  document.querySelector('header').hidden = $('menu').hidden = !!judul;
   document.querySelectorAll('main section').forEach(s => s.hidden = s.id !== tab);
   document.querySelectorAll('nav button').forEach(b => b.classList.toggle('aktif', b.dataset.tab === tab));
   history.replaceState(null, '', '#' + tab);
@@ -570,9 +530,9 @@ async function mulai() {
   if (!h.ok) { $('panel').hidden = true; $('login').hidden = false; return; }
   saya = h;
   $('siapa').textContent = h.nama + ' • ' + ({ ADMIN: 'Admin IT', KEPALA_HRD: 'Kepala Dept. HRD' }[h.role] || 'HRD');
+  $('tabSetuju').hidden = h.role === 'HRD';
   $('tabSetuju').textContent = 'Persetujuan' + (h.menunggu ? ' (' + h.menunggu + ')' : '');
   $('tahun').value = h.hari.slice(0, 4);
-  $('izinBulan').value = h.hari.slice(0, 7);
   $('dari').value = h.hari.slice(0, 8) + '01';
   $('sampai').value = h.hari;
   $('login').hidden = true;
@@ -602,17 +562,6 @@ $('tahun').onchange = muatJadwal;
 $('tampilkan').onclick = muatRekap;
 $('cari').oninput = $('isiRekap').onchange = gambarRekap;
 document.querySelectorAll('[data-unduh]').forEach(b => b.onclick = () => unduh(b.dataset.unduh));
-$('izinBulan').onchange = muatIzin;
-$('formIzin').onsubmit = async e => {
-  e.preventDefault();
-  const h = await api('adm_izinSimpan', { nik: $('izinNik').value, jenis: $('izinJenis').value,
-    dari: $('izinDari').value, sampai: $('izinSampai').value, keterangan: $('izinKet').value });
-  if (!h.ok) return;
-  $('izinBulan').value = $('izinDari').value.slice(0, 7);
-  e.target.reset();
-  await muatIzin();
-  beri(h.menunggu ? PESAN_TUNGGU : h.jumlah + ' hari tersimpan.');
-};
 $('isiCuti').onchange = $('cariCuti').oninput = gambarCuti;
 $('unduhCuti').onclick = () => {
   if (!cuti || !window.XLSX) return beri('Data atau pustaka belum siap.');
@@ -620,7 +569,6 @@ $('unduhCuti').onclick = () => {
   XLSX.utils.book_append_sheet(buku, XLSX.utils.aoa_to_sheet([d.judul, ...d.baris]), 'Cuti');
   XLSX.writeFile(buku, 'cuti-' + $('isiCuti').value + '-' + cuti.tahun + '.xlsx');
 };
-$('simpanData').onclick = simpanData;
 $('formDinas').onsubmit = async e => {
   e.preventDefault();
   const h = await api('adm_dinasSimpan', { nik: $('dinasNik').value, dari: $('dinasDari').value,
